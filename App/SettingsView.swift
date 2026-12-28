@@ -19,6 +19,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                background
                 sharing
                 internet
                 Section {
@@ -45,6 +46,17 @@ struct SettingsView: View {
         }
         // Al volver de los ajustes de iOS puede haber voces nuevas.
         .onChange(of: phase, initial: true) { systemVoices = Speaker.systemVoices }
+    }
+
+    // MARK: - Segundo plano
+
+    private var background: some View {
+        Section {
+            Toggle("Escuchar en segundo plano", isOn: Bindable(assistant).listensInBackground)
+                .disabled(!assistant.listensForName)
+        } footer: {
+            Text("Responde a su nombre con otra app delante o la pantalla bloqueada, mientras no cierres Alfred del todo. Gasta más batería y el punto naranja del micrófono se queda encendido. Lo que oye mientras espera no sale del dispositivo.")
+        }
     }
 
     // MARK: - Memoria compartida

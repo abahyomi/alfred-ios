@@ -14,6 +14,9 @@ final class ReminderNotices: NSObject, UNUserNotificationCenterDelegate {
 
     /// Programa el aviso; si ya había uno para ese recordatorio, lo sustituye. Devuelve `false` si iOS no deja avisar.
     func schedule(_ identifier: String, title: String, at date: Date) async -> Bool {
+        // Sin la app en pantalla, iOS dejaría la pregunta sin contestar.
+        let isUnasked = await center.notificationSettings().authorizationStatus == .notDetermined
+        guard !isUnasked || UIApplication.shared.applicationState == .active else { return false }
         guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
         let content = UNMutableNotificationContent()
         content.body = title
@@ -45,8 +48,27 @@ final class ReminderNotices: NSObject, UNUserNotificationCenterDelegate {
 
     private static let dateKey = "due"
 
+    // MARK: - Aviso de que ya no escucha
+
+    private static let deafness = "sin-escuchar"
+
+    /// Avisa de que Alfred ha dejado de esperar su nombre, si antes de ese tiempo no vuelve a poder.
+    func warnOfDeafness(in seconds: TimeInterval) {
+        let content = UNMutableNotificationContent()
+        content.body = "He dejado de escuchar. Ábreme un momento para que vuelva a responder a mi nombre."
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.deafness, content: content, trigger: trigger))
+    }
+
+    func clearDeafness() {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.deafness])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.deafness])
+    }
+
     /// Los avisos que aún no han llegado.
-    func pending() async -> [UNNotificationRequest] { await center.pendingNotificationRequests() }
+    func pending() async -> [UNNotificationRequest] {
+        await center.pendingNotificationRequests().filter { $0.identifier != Self.deafness }
+    }
 
     func cancel(_ identifiers: [String]) { center.removePendingNotificationRequests(withIdentifiers: identifiers) }
 

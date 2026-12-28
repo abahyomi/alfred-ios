@@ -1,9 +1,11 @@
 import AlfredCore
 import AVFoundation
 import Speech
+import UIKit
 
 /// Escucha el micrófono: espera a oír «Alfred» o recoge directamente una pregunta,
-/// y termina sola tras un silencio.
+/// y termina sola tras un silencio. En pantalla usa el reconocimiento de Apple; en segundo plano, donde Apple no lo permite,
+/// el oído propio.
 @MainActor
 final class SpeechListener {
     enum Mode {
@@ -21,6 +23,22 @@ final class SpeechListener {
     /// Otra app o un cambio de auriculares ha cortado el micrófono. `true` si ya se puede volver a abrir.
     var onInterruption: (Bool) -> Void = { _ in }
 
+    /// Con la app fuera de la pantalla.
+    var isInBackground = false
+    /// Deja el micrófono abierto entre una escucha y otra: iOS no permite abrirlo en segundo plano, solo seguir con él.
+    var staysOpen = false {
+        didSet {
+            if staysOpen { ear.prepare() }
+            if !staysOpen, !isListening { closeMicrophone() }
+        }
+    }
+
+    private let ear = Ear()
+    /// Si esta escucha es del oído propio.
+    private var usesEar = false
+    private var isListening = false
+    /// Se están pidiendo las últimas palabras al oído propio.
+    private var isFinishing = false
     private let engine = AVAudioEngine()
     private let feed = AudioFeed()
     private var recognizer: SFSpeechRecognizer?
@@ -54,26 +72,40 @@ final class SpeechListener {
         }
         guard current == round else { return false }
 
-        guard let recognizer = Self.spanishRecognizer(onDevice: mode == .name) else {
-            throw AssistantError(mode == .name
-                ? "Este dispositivo no puede esperar mi nombre sin conexión. Toca el micrófono para hablarme."
-                : "El reconocimiento de voz no está disponible ahora. Puedes escribirme la pregunta.")
+        recognizer = isInBackground ? nil : Self.spanishRecognizer(onDevice: mode == .name)
+        usesEar = recognizer == nil
+        guard !usesEar || Ear.isAvailable else {
+            throw AssistantError("El reconocimiento de voz no está disponible ahora. Puedes escribirme la pregunta.")
         }
-        self.recognizer = recognizer
         do {
             try openMicrophone()
         } catch {
             cancel()
+            closeMicrophone()
             throw AssistantError("No he podido abrir el micrófono. Cierra otras apps que lo usen e inténtalo de nuevo.")
         }
         isAwake = mode == .conversation
-        listen()
+        isListening = true
+        if usesEar { listenWithEar() } else { listen() }
         return true
     }
 
     /// Da por terminada la frase y entrega lo entendido.
     func finish() {
-        let result = text
+        guard usesEar else { return deliver(text) }
+        guard !isFinishing else { return }
+        isFinishing = true
+        silence?.cancel()
+        let current = round
+        Task {
+            let heard = Hearing.correct(await ear.flush())
+            guard current == round else { return }
+            let last = mode == .name ? WakeWord.command(in: heard) : heard
+            deliver(last.flatMap { $0.isEmpty ? nil : $0 } ?? text)
+        }
+    }
+
+    private func deliver(_ result: String) {
         cancel()
         onFinish(result)
     }
@@ -82,14 +114,14 @@ final class SpeechListener {
         round += 1
         silence?.cancel()
         renewal?.cancel()
-        feed.send(to: nil)
+        feed.stop()
+        ear.stop()
         recognition?.cancel()
         recognition = nil
-        if isMicrophoneOpen {
-            engine.stop()
-            engine.inputNode.removeTap(onBus: 0)
-            isMicrophoneOpen = false
-        }
+        isListening = false
+        usesEar = false
+        isFinishing = false
+        if !staysOpen { closeMicrophone() }
         isAwake = false
         text = ""
         failures = 0
@@ -99,12 +131,15 @@ final class SpeechListener {
 
     private var isMicrophoneOpen = false
 
+    /// Si sigue abierto para poder escuchar en segundo plano.
+    var isOpen: Bool { isMicrophoneOpen && engine.isRunning }
+
     private func openMicrophone() throws {
-        let audio = AVAudioSession.sharedInstance()
         // Mientras espera su nombre no debe bajar la música que esté sonando.
-        try audio.setCategory(.playAndRecord, mode: .default,
-                              options: [mode == .name ? .mixWithOthers : .duckOthers, .defaultToSpeaker])
-        try audio.setActive(true)
+        try Self.shareSound(ducking: mode == .conversation)
+        if isOpen { return }
+        closeMicrophone()
+        try AVAudioSession.sharedInstance().setActive(true)
 
         let format = engine.inputNode.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw AssistantError("Sin micrófono") }
@@ -112,6 +147,24 @@ final class SpeechListener {
         isMicrophoneOpen = true
         engine.prepare()
         try engine.start()
+    }
+
+    private func closeMicrophone() {
+        guard isMicrophoneOpen else { return }
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        isMicrophoneOpen = false
+    }
+
+    /// Prepara el sonido para oír y hablar a la vez que otras apps. `ducking` les baja el volumen.
+    static func shareSound(ducking: Bool) throws {
+        let audio = AVAudioSession.sharedInstance()
+        // En segundo plano no se toca nada que pueda cortar el micrófono, porque iOS no dejaría volver a abrirlo.
+        let ducking = ducking && UIApplication.shared.applicationState != .background
+        // Sin A2DP, la música que suene en unos auriculares Bluetooth saltaría al altavoz.
+        let options: AVAudioSession.CategoryOptions = [ducking ? .duckOthers : .mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP]
+        guard audio.category != .playAndRecord || audio.categoryOptions != options else { return }
+        try audio.setCategory(.playAndRecord, mode: .default, options: options)
     }
 
     private func observeInterruptions() {
@@ -135,10 +188,26 @@ final class SpeechListener {
 
     private func interrupted(canResume: Bool) {
         cancel()
+        closeMicrophone()
         onInterruption(canResume)
     }
 
     // MARK: - Reconocimiento
+
+    private func listenWithEar() {
+        round += 1
+        let current = round
+        ear.start(forName: mode == .name) { [weak self] heard in
+            Task { @MainActor in
+                guard let self, !self.isFinishing else { return }
+                self.received(Hearing.correct(heard), isDone: false, round: current, started: Date())
+            }
+        }
+        feed.send(to: ear)
+        #if DEBUG
+        simulateSound()
+        #endif
+    }
 
     /// Abre una ronda de reconocimiento sin cortar el micrófono.
     private func listen() {
@@ -183,6 +252,7 @@ final class SpeechListener {
         if !isAwake {
             guard command != nil else { return }
             isAwake = true
+            if usesEar { ear.awake() }
             hasChanged = true
             onName()
         }
@@ -267,22 +337,65 @@ final class SpeechListener {
         }
         return true
     }
+
+    private var hasSimulatedSound = false
+
+    /// Para probar el oído propio, Alfred dice las frases con su voz y se las hace oír como si llegaran por el micrófono.
+    /// `SONIDO_SIMULADO` lleva los segundos que se espera antes de cada frase: «5:Alfred, ¿qué hora es?|10:chao».
+    private func simulateSound() {
+        guard !hasSimulatedSound, let script = ProcessInfo.processInfo.environment["SONIDO_SIMULADO"] else { return }
+        hasSimulatedSound = true
+        feed.ignoresMicrophone = true
+        let feed = feed
+        Task.detached {
+            for line in script.components(separatedBy: "|") {
+                let parts = line.split(separator: ":", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let wait = Double(parts[0]),
+                      let clip = await NeuralVoice.shared.speak(parts[1], voice: NeuralVoice.main) else { continue }
+                let format = AVAudioFormat(standardFormatWithSampleRate: Double(clip.sampleRate), channels: 1)!
+                let silence = [Float](repeating: 0, count: clip.sampleRate * 3)
+                try? await Task.sleep(for: .seconds(wait))
+                let samples = clip.samples + silence
+                let size = clip.sampleRate / 10
+                for start in stride(from: 0, to: samples.count, by: size) {
+                    let chunk = Array(samples[start..<min(start + size, samples.count)])
+                    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunk.count))!
+                    buffer.frameLength = buffer.frameCapacity
+                    chunk.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: chunk.count) }
+                    feed.append(buffer, isSimulated: true)
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+    }
     #endif
 }
 
-/// Lleva el sonido del hilo de audio a la ronda de reconocimiento en curso.
+/// Lleva el sonido del hilo de audio a la escucha en curso.
 private final class AudioFeed: @unchecked Sendable {
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var ear: Ear?
+    /// En las pruebas el sonido no viene del micrófono.
+    var ignoresMicrophone = false
 
-    func send(to newRequest: SFSpeechAudioBufferRecognitionRequest?) {
+    func send(to newRequest: SFSpeechAudioBufferRecognitionRequest) { change(request: newRequest, ear: nil) }
+    func send(to newEar: Ear) { change(request: nil, ear: newEar) }
+    func stop() { change(request: nil, ear: nil) }
+
+    private func change(request newRequest: SFSpeechAudioBufferRecognitionRequest?, ear newEar: Ear?) {
         lock.withLock {
             request?.endAudio()
             request = newRequest
+            ear = newEar
         }
     }
 
-    func append(_ buffer: AVAudioPCMBuffer) {
-        lock.withLock { request?.append(buffer) }
+    func append(_ buffer: AVAudioPCMBuffer, isSimulated: Bool = false) {
+        lock.withLock {
+            guard isSimulated == ignoresMicrophone else { return }
+            request?.append(buffer)
+            ear?.hear(buffer)
+        }
     }
 }

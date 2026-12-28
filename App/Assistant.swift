@@ -39,6 +39,7 @@ final class Assistant {
     var listensForName = UserDefaults.standard.object(forKey: "listensForName") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(listensForName, forKey: "listensForName")
+            keepMicrophone()
             if listensForName {
                 waitForName()
             } else if state == .idle {
@@ -48,6 +49,17 @@ final class Assistant {
         }
     }
 
+    /// Si sigue atento a su nombre con otra app delante o la pantalla bloqueada.
+    var listensInBackground = UserDefaults.standard.object(forKey: "listensInBackground") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(listensInBackground, forKey: "listensInBackground")
+            keepMicrophone()
+        }
+    }
+
+    /// Si apagar la pantalla le impediría seguir oyendo.
+    var needsScreen: Bool { state != .idle || (isAwaitingName && !listensInBackground) }
+
     private let listener = SpeechListener()
     private let speaker = Speaker()
     private let agenda = AgendaStore()
@@ -55,6 +67,13 @@ final class Assistant {
     private let weather = WeatherService()
     private var work: Task<Void, Never>?
     private var isOnScreen = false
+    /// Fuera de la pantalla, pero todavía con el micrófono abierto.
+    private var isAwakeInBackground = false
+    private var isPresent: Bool { isOnScreen || isAwakeInBackground }
+    /// La frase que se está oyendo empezó con el nombre.
+    private var wasCalled = false
+    /// En segundo plano, cierra la conversación si nadie dice nada.
+    private var quiet: Task<Void, Never>?
     /// Desde que se le llama hasta que se le pide que pare, vuelve a escuchar tras cada respuesta.
     private var isInConversation = false
     /// El recordatorio al que le falta la hora.
@@ -96,7 +115,13 @@ final class Assistant {
     // MARK: - Lo que hace la persona
 
     func appeared() {
+        let returns = isAwakeInBackground
         isOnScreen = true
+        isAwakeInBackground = false
+        listener.isInBackground = false
+        notices.clearDeafness()
+        ExaKey.allowWhenLocked()
+        keepMicrophone()
         if case .alfred(let voice) = Speaker.choice {
             Task.detached(priority: .utility) { await NeuralVoice.shared.prepare(voice: voice) }
         }
@@ -105,12 +130,13 @@ final class Assistant {
             await updateNotices()
             // Con Alfred en pantalla, lo que se diga en el ordenador aparece aquí al poco rato.
             while !Task.isCancelled, isSharing {
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(isOnScreen ? 15 : 300))
                 guard !Task.isCancelled else { return }
                 await updateNotices()
             }
         }
-        if !isAwaitingName { waitForName() }
+        if returns, state == .listening, partialText.isEmpty { return keepListening() }
+        if returns || !isAwaitingName { waitForName() }
     }
 
     /// Pone al día los avisos con lo que iCloud haya traído de los otros dispositivos.
@@ -120,9 +146,18 @@ final class Assistant {
         notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier)))
     }
 
-    /// iOS no deja usar el micrófono con la app cerrada, así que se suelta todo.
+    /// Con otra app delante o la pantalla bloqueada: sigue escuchando si puede y, si no, lo suelta todo.
     func disappeared() {
         isOnScreen = false
+        if listener.staysOpen, listener.isOpen {
+            isAwakeInBackground = true
+            listener.isInBackground = true
+            if isSharing { Task { await exchangeMemory() } }
+            // Cambia al oído que funciona en segundo plano.
+            if state == .idle { waitForName() }
+            if state == .listening, partialText.isEmpty { keepListening() }
+            return
+        }
         isInConversation = false
         sharing?.cancel()
         if isSharing {
@@ -164,6 +199,7 @@ final class Assistant {
         work?.cancel()
         stopListening()
         speaker.stop()
+        wasCalled = false
         continueFromOtherDevice()
         add(Message(author: .person, text: text))
         state = .thinking
@@ -181,6 +217,7 @@ final class Assistant {
         stopListening()
         speaker.stop()
         state = .speaking
+        speaker.keepsMicrophone = listener.staysOpen && listener.isOpen
         speaker.speak("Hola, soy Alfred. ¿Qué te parece mi voz?")
     }
 
@@ -196,9 +233,26 @@ final class Assistant {
             } catch {
                 guard !Task.isCancelled else { return }
                 isInConversation = false
+                guard isOnScreen else { return rest() }
                 answer(Reply(text: error.localizedDescription))
             }
         }
+        if isAwakeInBackground { endWhenQuiet() }
+    }
+
+    /// Sin la pantalla a la vista es fácil olvidar que Alfred sigue escuchando.
+    private func endWhenQuiet() {
+        quiet = Task {
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, isAwakeInBackground, state == .listening, partialText.isEmpty, pendingReminder == nil else { return }
+            unfinishedRequest = nil
+            endConversation()
+        }
+    }
+
+    /// Deja el micrófono abierto si la persona quiere que la oiga en segundo plano.
+    private func keepMicrophone() {
+        listener.staysOpen = listensInBackground && listensForName
     }
 
     private func endConversation() {
@@ -215,24 +269,33 @@ final class Assistant {
     }
 
     private func waitForName() {
-        guard isOnScreen, listensForName, state == .idle else { return }
+        guard isPresent, listensForName, state == .idle else { return }
         work?.cancel()
         work = Task {
-            do {
-                guard try await listener.start(.name), !Task.isCancelled else { return }
-                isAwaitingName = true
-                notice = nil
-            } catch {
+            // Tras una llamada, iOS puede tardar unos segundos en devolver el micrófono.
+            for delay in isOnScreen ? [0] : [0, 1, 4, 10] {
+                try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled else { return }
-                isAwaitingName = false
-                notice = error.localizedDescription
+                do {
+                    guard try await listener.start(.name), !Task.isCancelled else { return }
+                    isAwaitingName = true
+                    notice = nil
+                    if isAwakeInBackground { notices.clearDeafness() }
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    isAwaitingName = false
+                    notice = error.localizedDescription
+                }
             }
+            if isAwakeInBackground { notices.warnOfDeafness(in: 1) }
         }
     }
 
     private func called() {
         isAwaitingName = false
         isInConversation = true
+        wasCalled = true
         partialText = ""
         state = .listening
     }
@@ -242,19 +305,29 @@ final class Assistant {
         // Un "vale" suelto no pide nada: se sigue escuchando sin interrumpir.
         if text.isEmpty || (pendingReminder == nil && CommandParser().parse(text) == .acknowledgment) {
             keepListening()
+        } else if isAwakeInBackground, !wasCalled, !isMeantForAlfred(text) {
+            endConversation()
         } else {
             send(text)
         }
     }
 
+    /// En segundo plano, lo que se oye después de una respuesta puede ser la tele u otra persona: no se busca en internet.
+    private func isMeantForAlfred(_ text: String) -> Bool {
+        guard pendingReminder == nil, unfinishedRequest == nil else { return true }
+        if case .question = CommandParser().parse(text, after: lastCommand) { return CommandParser.isClearQuestion(text) }
+        return true
+    }
+
     private func answer(_ reply: Reply) {
         stopListening()
         add(Message(author: .assistant, text: reply.text, sources: reply.sources, offersSearch: reply.offersSearch))
-        guard isOnScreen else {
+        guard isPresent else {
             state = .idle
             return
         }
         state = .speaking
+        speaker.keepsMicrophone = listener.staysOpen && listener.isOpen
         speaker.speak(reply.text)
     }
 
@@ -266,11 +339,17 @@ final class Assistant {
             state = .idle
         }
         if state == .listening { state = .idle }
+        if isAwakeInBackground {
+            isInConversation = false
+            // Si la llamada acaba y no recupera el micrófono, la persona tiene que saberlo.
+            if !canResume { notices.warnOfDeafness(in: 600) }
+        }
         guard canResume, state == .idle else { return }
         if isInConversation, isOnScreen { keepListening() } else { waitForName() }
     }
 
     private func stopListening() {
+        quiet?.cancel()
         listener.cancel()
         isAwaitingName = false
         partialText = ""

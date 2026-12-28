@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         dispositivo: [iPhone, iPad]
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6

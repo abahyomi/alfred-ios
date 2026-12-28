@@ -80,6 +80,28 @@ final class ConversationTests: XCTestCase {
         capture("9-icono")
     }
 
+    /// Con el oído propio: responde a su nombre con la app fuera de la pantalla.
+    func testAnswersInBackground() {
+        app.launchEnvironment["SONIDO_SIMULADO"] = "20:Alfred, ¿qué hora es?|12:¿Qué día es hoy?|12:chao|8:Alfred, recuérdame comprar pan mañana a las cinco"
+        app.launchEnvironment["SIN_MOVIMIENTO"] = "1"
+        app.launchEnvironment["VOZ_ESTRICTA"] = "1"
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 8) { allow.tap() }
+        waitForFace("En reposo")
+        XCUIDevice.shared.press(.home)
+        sleep(100)
+        XCTAssertEqual(app.state, .runningBackground, "iOS ha suspendido Alfred")
+        capture("10-segundo-plano")
+        app.activate()
+        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["Mostrar chat"].tap() }
+        sleep(2)
+        capture("11-vuelta")
+        for pattern in ["(Son las|Es la) .*", "Hoy es .*", "¡Hasta luego!.*", ".*Te recordaré «Comprar pan» mañana a las 17:00.*"] {
+            XCTAssertTrue(reply(matching: pattern).waitForExistence(timeout: 5), pattern)
+        }
+    }
+
     /// iOS solo pregunta la primera vez.
     private func allowNotifications() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
