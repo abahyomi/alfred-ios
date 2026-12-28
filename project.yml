@@ -38,3 +38,20 @@ targets:
         NSCalendarsFullAccessUsageDescription: Alfred lee tu calendario para contarte tus eventos.
         NSRemindersFullAccessUsageDescription: Alfred lee y crea recordatorios cuando se lo pides.
         NSLocationWhenInUseUsageDescription: Alfred usa tu ubicación aproximada para decirte el clima.
+  AlfredUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Alfred
+    settings:
+      SWIFT_VERSION: "5.0"
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: com.alfred.asistente.uitests
+schemes:
+  Alfred:
+    build:
+      targets:
+        Alfred: all
+    test:
+      targets: [AlfredUITests]

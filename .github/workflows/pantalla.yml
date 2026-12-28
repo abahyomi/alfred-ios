@@ -1,0 +1,43 @@
+name: Probar en el simulador
+
+# Gasta minutos de Mac, así que solo se lanza a mano o al subir a la rama de pruebas.
+on:
+  workflow_dispatch:
+  push:
+    branches: [pruebas-pantalla]
+
+permissions:
+  contents: read
+
+jobs:
+  simulador:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Preparar el simulador
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+      - name: Instalar y dar permisos
+        run: |
+          xcodebuild build-for-testing -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Alfred.app
+          for permiso in calendar reminders microphone; do
+            xcrun simctl privacy "$SIM" grant "$permiso" com.alfred.asistente
+          done
+      - name: Probar
+        run: xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build -resultBundlePath resultado.xcresult
+      - name: Extraer capturas
+        if: always()
+        run: xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas
+          path: capturas
+          retention-days: 7
