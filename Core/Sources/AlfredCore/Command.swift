@@ -30,7 +30,10 @@ public enum Command: Equatable, Sendable {
     case time
     case date
     case greeting
+    /// "Gracias": también termina la conversación.
     case thanks
+    /// "Vale": no hace falta responder.
+    case acknowledgment
     /// Que deje de escuchar.
     case stop
     case help

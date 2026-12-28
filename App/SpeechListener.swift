@@ -193,7 +193,8 @@ final class SpeechListener {
         renewal?.cancel()
         text = newText
         onPartial(newText)
-        waitForSilence(seconds: newText.isEmpty ? 3 : 1.6)
+        // Tras "recuérdame que..." se espera más: la frase no ha terminado.
+        waitForSilence(seconds: newText.isEmpty || CommandParser.seemsUnfinished(newText) ? 3.5 : 1.6)
     }
 
     private func renew(after seconds: Double) {

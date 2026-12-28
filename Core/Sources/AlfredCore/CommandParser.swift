@@ -54,6 +54,16 @@ public struct CommandParser {
         return false
     }
 
+    /// "Gracias" y "vale, perfecto" terminan la conversación; un "vale" suelto solo dice que se ha entendido.
+    private static func closing(_ keys: [String]) -> Command? {
+        let polite: Set = [
+            "vale", "perfecto", "gracias", "muchas", "muchisimas", "mil", "genial", "ok", "okay", "okey", "muy", "bien", "bueno",
+            "estupendo", "fenomenal", "listo", "ya", "de", "acuerdo", "por", "todo", "la", "tu", "ayuda", "alfred", "alfredo", "si",
+        ]
+        guard keys.count <= 7, keys.allSatisfy(polite.contains) else { return nil }
+        return keys.contains(where: ["gracias", "perfecto", "listo"].contains) ? .thanks : .acknowledgment
+    }
+
     public func parse(_ text: String) -> Command {
         var words = Self.words(in: text)
         // "Oye Alfred, ..." o "Hola Alfred, ...": el saludo no forma parte de la petición.
@@ -63,7 +73,7 @@ public struct CommandParser {
               !(first.key == "por" && words.dropFirst().first?.key != "favor") { words.removeFirst() }
         if words.isEmpty { return .greeting }
         if Self.isFarewell(words.map(\.key)) { return .stop }
-        if [["gracias"], ["muchas", "gracias"], ["gracias", "alfred"]].contains(words.map(\.key)) { return .thanks }
+        if let closing = Self.closing(words.map(\.key)) { return closing }
 
         if let search = parseSearch(words) { return search }
         if let reminder = parseReminder(words) { return reminder }
@@ -90,7 +100,7 @@ public struct CommandParser {
 
         let weatherWords: Set = [
             "clima", "llover", "llueve", "llovera", "lluvia", "temperatura", "paraguas",
-            "grados", "nevar", "nieva", "pronostico",
+            "grados", "nevar", "nieva", "pronostico", "chubasquero", "abrigo", "chaqueta",
         ]
         let asksTime = set.contains("tiempo") && !set.contains("tengo") && !set.contains("cuanto") && !set.contains("mucho")
             && (keys.count <= 2 || period != nil || !set.isDisjoint(with: ["hace", "hara", "esta"]))
@@ -104,7 +114,7 @@ public struct CommandParser {
 
         let asksTasks = !set.isDisjoint(with: [
             "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes",
-        ]) || (set.contains("hacer") && set.contains("tengo"))
+        ]) || (set.contains("hacer") && set.contains("tengo")) || Self.contains(keys, ["me", "toca"]) || Self.contains(keys, ["me", "queda"])
         let asksEvents = !set.isDisjoint(with: [
             "evento", "eventos", "cita", "citas", "reunion", "reuniones", "calendario",
         ]) && (isPersonal || city(in: words) == nil)
@@ -119,9 +129,29 @@ public struct CommandParser {
         let asksAgenda = !set.isDisjoint(with: ["agenda", "resumen", "planes"])
             && (keys.count <= 2 || period != nil || isPersonal || set.contains("dia"))
         let asksWhatIHave = keys.suffix(2) == ["que", "tengo"]
-            || (set.contains("tengo") && period != nil)
+            || (set.contains("tengo") && period != nil) || Self.contains(keys, ["estoy", "libre"])
+            || (period != nil && (Self.contains(keys, ["que", "hay"]) || Self.contains(keys, ["mi", "dia"])) && keys.count <= 5)
         if asksAgenda || asksWhatIHave { return .summary(period ?? .today) }
         return .question(text)
+    }
+
+    /// "¿Quién pintó Las Meninas?": pregunta por el mundo sin ninguna duda.
+    public static func isClearQuestion(_ text: String) -> Bool {
+        let keys = words(in: text).map(\.key)
+        guard let first = keys.first else { return false }
+        let asks = ["quien", "quienes", "cual", "cuales", "cuando", "cuanto", "cuantos", "cuanta", "cuantas", "donde", "busca", "buscame"]
+        return (asks.contains(first) || keys.starts(with: ["por", "que"]) || keys.starts(with: ["que", "es"]))
+            && Set(keys).isDisjoint(with: ["me", "mi", "mis", "tengo", "debo", "estoy", "hoy", "manana"])
+    }
+
+    /// Si a la frase le falta el final: acaba en "que" o "para", o pide un recordatorio sin decir de qué.
+    public static func seemsUnfinished(_ text: String) -> Bool {
+        let keys = words(in: text).map(\.key)
+        guard keys.count > 1 || keys.first != "para", let last = keys.last else { return false }
+        let links: Set = ["que", "de", "del", "para", "a", "al", "el", "la", "las", "los", "un", "una", "y", "en", "con", "por", "mi", "su", "o"]
+        if links.contains(last) { return true }
+        if case .createReminder(let title, _, _) = CommandParser().parse(text) { return title.isEmpty }
+        return false
     }
 
     private static func contains(_ keys: [String], _ phrase: [String]) -> Bool {
@@ -212,28 +242,23 @@ public struct CommandParser {
 
     // MARK: - Crear recordatorios
 
-    private static let reminderOpenings: [[String]] = [
-        ["recuerdame"], ["recordarme"], ["apunta"], ["apuntame"], ["anota"], ["anotame"],
-        ["crea", "un", "recordatorio"], ["pon", "un", "recordatorio"], ["ponme", "un", "recordatorio"],
-        ["anade", "un", "recordatorio"], ["agrega", "un", "recordatorio"],
-        ["crea", "una", "tarea"], ["pon", "una", "tarea"], ["anade", "una", "tarea"],
-        ["agrega", "una", "tarea"], ["nueva", "tarea"], ["nuevo", "recordatorio"],
-        ["anade"], ["anademe"], ["agrega"], ["agregame"],
-    ]
-
     private func parseReminder(_ words: [Word]) -> Command? {
-        let keys = words.map(\.key)
-        guard let opening = Self.reminderOpenings
-            .filter({ keys.starts(with: $0) })
-            .max(by: { $0.count < $1.count }) else { return nil }
-        var rest = Array(words.dropFirst(opening.count))
-        // "Recuérdame mis tareas" es una pregunta, no un recordatorio nuevo.
-        if rest.first?.key == "mis" { return nil }
+        let errand = ReminderPhrases.errand(in: ReminderPhrases.simplify(words)) { words in
+            var words = words
+            let when = extractDate(from: &words)
+            return when.date != nil && words.allSatisfy { ["para", "el", "de"].contains($0.key) }
+        }
+        guard var rest = errand else { return nil }
 
         let when = extractDate(from: &rest)
-        while let first = rest.first, ["que", "para", "de", "a"].contains(first.key) { rest.removeFirst() }
-        while let last = rest.last, ["que", "para", "de", "a", "el", "la"].contains(last.key) { rest.removeLast() }
-        // "Recuérdame qué tengo hoy" también es una pregunta.
+        let links: Set = ["que", "para", "de", "a", "del", "me"]
+        while let first = rest.first, links.contains(first.key) { rest.removeFirst() }
+        // "Que tengo que llamar a Ana" es "llamar a Ana".
+        for duty in [["tengo", "que"], ["hay", "que"], ["he", "de"], ["debo"]] where rest.count > duty.count && rest.map(\.key).starts(with: duty) {
+            rest.removeFirst(duty.count)
+        }
+        while let last = rest.last, ["que", "para", "de", "a", "el", "la", "y"].contains(last.key) { rest.removeLast() }
+        // "Recuérdame que tengo hoy", sin tilde, también es una pregunta.
         if rest.map(\.key) == ["tengo"] { return nil }
 
         let title = rest.map(\.raw).joined(separator: " ")
@@ -244,7 +269,7 @@ public struct CommandParser {
     /// La respuesta a "¿a qué hora te aviso?": "a las cinco", "mañana a las 9", "en diez minutos" o solo "mañana".
     /// `day` es el día ya elegido. Devuelve nil si la frase habla de otra cosa.
     public func reminderDate(in text: String, day: Date?) -> (date: Date, hasTime: Bool)? {
-        var words = Self.words(in: text)
+        var words = ReminderPhrases.simplify(Self.words(in: text))
         let courtesies: Set = ["alfred", "pues", "vale", "si", "mejor", "ponlo", "avisame", "recuerdamelo", "sobre", "para"]
         words.removeAll { courtesies.contains($0.key) }
         func insert(_ texts: [String], at index: Int) { words.insert(contentsOf: texts.map { Word(raw: $0, key: $0) }, at: index) }
@@ -276,9 +301,11 @@ public struct CommandParser {
     }
 
     private static let numbers = [
-        "una": 1, "un": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
-        "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "quince": 15, "veinte": 20,
-        "treinta": 30, "cuarenta": 40,
+        "una": 1, "un": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9,
+        "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14, "quince": 15, "dieciseis": 16, "diecisiete": 17,
+        "dieciocho": 18, "diecinueve": 19, "veinte": 20, "veintiuna": 21, "veintiun": 21, "veintiuno": 21, "veintidos": 22,
+        "veintitres": 23, "veinticuatro": 24, "veinticinco": 25, "veintiseis": 26, "veintisiete": 27, "veintiocho": 28,
+        "veintinueve": 29, "treinta": 30, "cuarenta": 40, "cincuenta": 50, "primero": 1, "uno": 1,
     ]
 
     private static func number(_ key: String) -> Int? { Int(key) ?? numbers[key] }
@@ -298,9 +325,10 @@ public struct CommandParser {
                 time = SpokenTime(hour: part.hour, minute: 0, isAmbiguous: false)
             }
         }
-        var day = defaultDay
+        let calendarDay = extractCalendarDay(from: &words)
+        var day = calendarDay ?? defaultDay
         var index = 0
-        while index < words.count {
+        while calendarDay == nil, index < words.count {
             let keys = words.map(\.key)
             let weekday = Self.weekdays[keys[index]]
             var removed = index..<(index + 1)
@@ -317,6 +345,10 @@ public struct CommandParser {
                 var start = index - 1
                 if keys[start] == "proximo", start > 0, keys[start - 1] == "el" { start -= 1 }
                 removed = start..<(index + 1)
+            } else if let weekday, index == 0 || index == keys.count - 1 {
+                // "Reunión con Ana, lunes"
+                let days = offset(toWeekday: weekday)
+                day = days == 0 ? 7 : days
             } else {
                 index += 1
                 continue
@@ -351,6 +383,41 @@ public struct CommandParser {
             date = at(hour, on: calendar.date(byAdding: .day, value: 1, to: base)!)
         }
         return (date, true)
+    }
+
+    private static let months = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    ]
+
+    /// "en tres días", "el 5 de enero", "el día 5". Devuelve los días que faltan.
+    private func extractCalendarDay(from words: inout [Word]) -> Int? {
+        let keys = words.map(\.key)
+        let today = calendar.startOfDay(for: now)
+        for index in keys.indices {
+            if ["dia", "dias"].contains(keys[index]), index >= 2, let amount = Self.number(keys[index - 1]) {
+                let isInside = keys[index - 2] == "de" && index >= 3 && keys[index - 3] == "dentro"
+                guard keys[index - 2] == "en" || isInside else { continue }
+                words.removeSubrange((index - (isInside ? 3 : 2))...index)
+                return amount
+            }
+            guard keys[index] == "el", index + 1 < keys.count else { continue }
+            let hasWord = keys[index + 1] == "dia"
+            let position = index + (hasWord ? 2 : 1)
+            guard position < keys.count, let number = Self.number(keys[position]), (1...31).contains(number) else { continue }
+            var end = position
+            var date = DateComponents(day: number)
+            if position + 2 < keys.count, keys[position + 1] == "de", let month = Self.months.firstIndex(of: keys[position + 2]) {
+                date.month = month + 1
+                end = position + 2
+            } else if !hasWord {
+                // "El 5" sin mes puede ser "el 5 estrellas": solo vale al final o antes de la hora.
+                guard position == keys.count - 1 || ["a", "por"].contains(keys[position + 1]) else { continue }
+            }
+            guard let next = calendar.nextDate(after: today.addingTimeInterval(-1), matching: date, matchingPolicy: .strict) else { continue }
+            words.removeSubrange(index...end)
+            return calendar.dateComponents([.day], from: today, to: next).day
+        }
+        return nil
     }
 
     /// La hora que Alfred elige si la persona no dice ninguna: las 9, las 17 o las 21, la primera que quede a más de una hora.

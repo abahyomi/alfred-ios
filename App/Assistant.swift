@@ -55,6 +55,8 @@ final class Assistant {
     /// El recordatorio al que le falta la hora.
     private var pendingReminder: (identifier: String, title: String, day: Date?)?
     private var timeLimit: Task<Void, Never>?
+    /// Un «recuérdame» al que le falta el qué.
+    private var unfinishedRequest: String?
     /// Para entender «¿y mañana?».
     private var lastCommand: Command?
     /// Lo último que se buscó en internet. Las tareas y los eventos no se guardan aquí porque no deben salir del dispositivo.
@@ -190,7 +192,12 @@ final class Assistant {
 
     private func heard(_ text: String) {
         guard state == .listening else { return }
-        if text.isEmpty { keepListening() } else { send(text) }
+        // Un "vale" suelto no pide nada: se sigue escuchando sin interrumpir.
+        if text.isEmpty || (pendingReminder == nil && CommandParser().parse(text) == .acknowledgment) {
+            keepListening()
+        } else {
+            send(text)
+        }
     }
 
     private func answer(_ reply: Reply) {
@@ -248,7 +255,26 @@ final class Assistant {
                 }
             }
             let text: String
-            let command = CommandParser().parse(question, after: lastCommand)
+            var question = question
+            var command = CommandParser().parse(question, after: lastCommand)
+            if let start = unfinishedRequest {
+                unfinishedRequest = nil
+                if command != .stop, command != .thanks {
+                    question = "\(start) \(question)"
+                    command = CommandParser().parse(question)
+                }
+            }
+            // Las reglas son inmediatas; el modelo solo interviene si no reconocen la frase.
+            if case .question = command, !CommandParser.isClearQuestion(question) {
+                switch await Interpreter.meaning(of: question, context: recentMessages) {
+                case .request(let sentence) where !sentence.isEmpty:
+                    command = CommandParser().parse(sentence)
+                    if case .question = command { command = .question(question) }
+                case .chat:
+                    if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch) { return Reply(text: text) }
+                default: break
+                }
+            }
             lastCommand = command
             switch command {
             case .tasks(let period):
@@ -262,7 +288,8 @@ final class Assistant {
                 text = await summary(period, builder: builder)
             case .createReminder(let title, let due, let hasTime):
                 guard !title.isEmpty else {
-                    return Reply(text: "¿Qué quieres que te recuerde? Dímelo en una sola frase, como «recuérdame comprar pan mañana».")
+                    unfinishedRequest = question
+                    return Reply(text: "¿Qué quieres que te recuerde?")
                 }
                 let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
                 if !hasTime { pendingReminder = (identifier, title, due) }
@@ -271,7 +298,10 @@ final class Assistant {
             case .date: text = builder.currentDate()
             case .greeting: text = "¡Hola! ¿En qué te ayudo?"
             case .help: text = ReplyBuilder.help
-            case .thanks: text = "De nada. ¿Algo más?"
+            case .thanks:
+                isInConversation = false
+                text = "De nada. Si me necesitas, llámame."
+            case .acknowledgment: text = "Dime, ¿qué más necesitas?"
             case .stop:
                 isInConversation = false
                 text = "Vale. Si me necesitas, llámame."
@@ -284,6 +314,13 @@ final class Assistant {
         } catch {
             return Reply(text: error.localizedDescription)
         }
+    }
+
+    /// Los últimos mensajes, solo para el modelo del propio dispositivo.
+    private var recentMessages: String {
+        messages.dropLast().suffix(4)
+            .map { "\($0.author == .person ? "Persona" : "Alfred"): \($0.text.prefix(200))" }
+            .joined(separator: "\n")
     }
 
     /// Si la persona no contesta a qué hora quiere el aviso, Alfred la elige y se lo dice.

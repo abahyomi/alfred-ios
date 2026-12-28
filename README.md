@@ -23,10 +23,16 @@ A su hora avisa la app Recordatorios de iOS, también con Alfred cerrado o el di
 - Sin ninguna pista, te la pregunta. Si no contestas en 20 segundos o te da igual, elige la primera de las 9:00, las 17:00 o
   las 21:00 que quede a más de una hora, y te lo dice.
 
+## Cómo te entiende
+
+Reconoce muchas formas de pedir lo mismo («¿me puedes recordar…?», «avísame…», «que no se me olvide…»). Si no reconoce la
+frase y el dispositivo tiene Apple Intelligence (iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26),
+la interpreta ese modelo, que es gratuito y no envía nada fuera.
+
 ## Cómo se activa
 
 - **Con la app abierta:** di «Alfred, ¿qué tareas tengo hoy?». Responde y sigue escuchando, para que puedas
-  continuar sin repetir su nombre. Termina cuando le dices «para», «deja de escuchar» o «adiós», o al tocar el botón. Mientras habla
+  continuar sin repetir su nombre. Termina cuando le dices «gracias», «vale, perfecto», «para» o «adiós», o al tocar el botón. Mientras habla
   no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
 - **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.

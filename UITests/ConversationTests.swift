@@ -57,8 +57,11 @@ final class ConversationTests: XCTestCase {
     /// Sin hora, Alfred la pregunta. El aviso lo da la app Recordatorios y en el simulador no aparece: se prueba en un dispositivo.
     func testAsksReminderTime() {
         launch(hearing: "")
-        ask("Recuérdame beber agua", expecting: "¿Cuándo te aviso\\?")
+        ask("Oye, ¿me puedes recordar beber agua?", expecting: "¿Cuándo te aviso\\?")
         ask("en un rato", expecting: "Te recordaré «Beber agua» (hoy|mañana)")
+        ask("recuérdame", expecting: "¿Qué quieres que te recuerde\\?")
+        ask("llamar a Luis mañana por la tarde", expecting: "Te recordaré «Llamar a Luis» mañana a las 17:00")
+        ask("vale, gracias", expecting: "De nada")
     }
 
     /// Al elegir una voz se oye una muestra y queda guardada.
