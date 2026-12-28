@@ -1,16 +1,16 @@
 import XCTest
 
-/// Recorre la app como lo haría una persona, escribiendo en lugar de hablar.
+/// Recorre la app como lo haría una persona.
 final class ConversationTests: XCTestCase {
     private let app = XCUIApplication()
 
     override func setUp() {
         continueAfterFailure = false
-        app.launch()
     }
 
     func testAnswersQuestions() {
-        capture("1-inicio")
+        launch(hearing: "")
+        capture("1-reposo")
         ask("¿Qué hora es?", expecting: "Son las|Es la")
         ask("Recuérdame llamar a Ana mañana a las cinco", expecting: "Te recordaré «Llamar a Ana» mañana a las 17:00")
         ask("¿Qué tareas tengo mañana?", expecting: "Llamar a Ana a las 17:00")
@@ -19,17 +19,49 @@ final class ConversationTests: XCTestCase {
         capture("2-conversacion")
     }
 
-    /// El simulador puede no tener micrófono: basta con que la app responda y siga abierta.
-    func testMicrophoneKeepsAppAlive() {
-        app.buttons["Hablar"].tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
-        sleep(3)
+    /// Oye su nombre, escucha la pregunta, responde y vuelve al reposo sin tocar nada.
+    func testWakesWithItsName() {
+        launch(hearing: "buenos días Alfred ¿qué día es hoy?")
+        waitForFace("En reposo")
+        waitForFace("Escuchando")
         capture("3-escuchando")
-        sleep(6)
-        capture("4-tras-escuchar")
+        waitForFace("Hablando")
+        for frame in 1...4 {
+            capture("4-hablando-\(frame)")
+            usleep(150_000)
+        }
+        XCTAssertTrue(app.staticTexts["qué día es hoy"].exists)
+        waitForFace("En reposo")
+        XCTAssertEqual(app.staticTexts["estado"].label, "Di «Alfred» o toca el micrófono")
+        capture("5-de-vuelta")
+    }
+
+    /// Con el reconocimiento real, que en el simulador no oye nada: la app debe seguir abierta.
+    func testMicrophoneKeepsAppAlive() {
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 8) { allow.tap() }
+        sleep(4)
+        capture("6-esperando-nombre")
+        app.buttons["Hablar"].tap()
+        waitForFace("Escuchando")
+        sleep(9)
+        capture("7-tras-escuchar")
         XCTAssertEqual(app.state, .runningForeground)
         ask("¿Qué hora es?", expecting: "Son las|Es la")
+    }
+
+    private func launch(hearing phrase: String) {
+        app.launchEnvironment["FRASE_SIMULADA"] = phrase
+        app.launch()
+    }
+
+    private func waitForFace(_ mode: String) {
+        let face = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'cara' AND value == %@", mode)).firstMatch
+        let found = face.waitForExistence(timeout: 20)
+        if !found { capture("fallo") }
+        XCTAssertTrue(found, "La cara no llega a «\(mode)»")
     }
 
     private func ask(_ question: String, expecting pattern: String) {
@@ -42,10 +74,9 @@ final class ConversationTests: XCTestCase {
         if !found { capture("fallo") }
         XCTAssertTrue(found, question)
         sleep(1)
-        let visible = reply.frame.maxY <= app.staticTexts.matching(
-            NSPredicate(format: "label IN %@", ["Toca para interrumpir", "Toca el micrófono y habla"])).firstMatch.frame.minY
-        if !visible { capture("fallo") }
-        XCTAssertTrue(visible, "La respuesta a «\(question)» queda tapada")
+        let isVisible = reply.frame.maxY <= app.staticTexts["estado"].frame.minY
+        if !isVisible { capture("fallo") }
+        XCTAssertTrue(isVisible, "La respuesta a «\(question)» queda tapada")
     }
 
     private func capture(_ name: String) {

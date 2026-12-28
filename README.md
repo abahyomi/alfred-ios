@@ -1,6 +1,6 @@
 # Alfred, asistente de voz para iPhone
 
-App nativa en español. Tocas el micrófono, preguntas y te responde en voz alta.
+App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te responde en voz alta.
 
 | Pregunta | De dónde sale la respuesta |
 | --- | --- |
@@ -13,6 +13,13 @@ App nativa en español. Tocas el micrófono, preguntas y te responde en voz alta
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
 invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
+
+## Cómo se activa
+
+- **Con la app abierta:** di «Alfred, ¿qué tareas tengo hoy?». Deja de escuchar cuando terminas la frase, responde y
+  vuelve a esperar su nombre. Mientras espera, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
+- **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
+- El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
 
 ## Lo que cuesta
 
@@ -43,7 +50,8 @@ Para renovarla, deja Sideloadly abierto en el PC y conecta el iPhone por cable a
 ## Privacidad
 
 No hay servidor propio. Al preguntar por el clima, Open-Meteo recibe la ciudad o tu ubicación redondeada a 1 km.
-La voz se procesa en el iPhone si tiene descargado el idioma; si no, la transcribe Apple.
+Mientras espera su nombre, el sonido no sale del iPhone. Si tocas el micrófono y el iPhone no tiene el idioma
+descargado, esa pregunta la transcribe Apple.
 
 ## Para desarrollar
 

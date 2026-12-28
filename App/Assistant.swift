@@ -16,44 +16,89 @@ struct Message: Identifiable {
 final class Assistant {
     enum State { case idle, listening, thinking, speaking }
 
+    static let shared = Assistant()
+
     private(set) var messages: [Message] = []
     private(set) var state = State.idle
     /// Lo que se va entendiendo mientras la persona habla.
     private(set) var partialText = ""
+    /// En reposo, con el micrófono atento solo al nombre.
+    private(set) var isAwaitingName = false
+    /// Por qué no se puede esperar el nombre.
+    private(set) var notice: String?
+    private(set) var mouth = MouthShape.closed
+
+    /// Si la persona quiere que responda a su nombre.
+    var listensForName = UserDefaults.standard.object(forKey: "listensForName") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(listensForName, forKey: "listensForName")
+            if listensForName {
+                waitForName()
+            } else if state == .idle {
+                stopListening()
+                notice = nil
+            }
+        }
+    }
 
     private let listener = SpeechListener()
     private let speaker = Speaker()
     private let agenda = AgendaStore()
     private let weather = WeatherService()
     private var work: Task<Void, Never>?
+    private var mouthMovement: Task<Void, Never>?
+    private var isOnScreen = false
+    private var wasCalledByName = false
 
-    init() {
+    private init() {
+        listener.onName = { [weak self] in self?.called() }
         listener.onPartial = { [weak self] text in self?.partialText = text }
         listener.onFinish = { [weak self] text in self?.heard(text) }
+        listener.onInterruption = { [weak self] canResume in self?.interrupted(canResume: canResume) }
+        speaker.onWord = { [weak self] word in self?.moveMouth(saying: word) }
         speaker.onFinish = { [weak self] in
-            if self?.state == .speaking { self?.state = .idle }
+            if self?.state == .speaking { self?.rest() }
         }
     }
 
-    /// El botón del micrófono: empieza a escuchar o detiene lo que esté en marcha.
+    // MARK: - Lo que hace la persona
+
+    func appeared() {
+        isOnScreen = true
+        if !isAwaitingName { waitForName() }
+    }
+
+    /// iOS no deja usar el micrófono con la app cerrada, así que se suelta todo.
+    func disappeared() {
+        isOnScreen = false
+        stopListening()
+        stopSpeaking()
+        if state != .thinking { state = .idle }
+    }
+
+    /// El botón del micrófono y la cara: empieza a escuchar o detiene lo que esté en marcha.
     func toggleMicrophone() {
         switch state {
-        case .listening:
-            listener.finish()
-        case .thinking:
-            work?.cancel()
-            state = .idle
-        case .idle, .speaking:
-            speaker.stop()
-            partialText = ""
-            state = .listening
-            work = Task {
-                do {
-                    try await listener.start()
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    answer(error.localizedDescription)
-                }
+        case .listening where partialText.isEmpty: rest()
+        case .listening: listener.finish()
+        case .thinking: rest()
+        case .idle, .speaking: listenNow()
+        }
+    }
+
+    /// Escucha una pregunta sin esperar el nombre.
+    func listenNow() {
+        work?.cancel()
+        stopListening()
+        stopSpeaking()
+        wasCalledByName = false
+        state = .listening
+        work = Task {
+            do {
+                _ = try await listener.start(.question)
+            } catch {
+                guard !Task.isCancelled else { return }
+                answer(error.localizedDescription)
             }
         }
     }
@@ -61,9 +106,9 @@ final class Assistant {
     func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, state != .thinking else { return }
-        if state == .listening { listener.cancel() }
-        speaker.stop()
-        partialText = ""
+        work?.cancel()
+        stopListening()
+        stopSpeaking()
         messages.append(Message(author: .person, text: text))
         state = .thinking
         work = Task {
@@ -73,22 +118,98 @@ final class Assistant {
         }
     }
 
+    // MARK: - Cambios de estado
+
+    /// Vuelve al reposo y, si procede, a esperar el nombre.
+    private func rest() {
+        work?.cancel()
+        stopListening()
+        state = .idle
+        waitForName()
+    }
+
+    private func waitForName() {
+        guard isOnScreen, listensForName, state == .idle else { return }
+        work?.cancel()
+        work = Task {
+            do {
+                guard try await listener.start(.name), !Task.isCancelled else { return }
+                isAwaitingName = true
+                notice = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                isAwaitingName = false
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    private func called() {
+        isAwaitingName = false
+        wasCalledByName = true
+        partialText = ""
+        state = .listening
+    }
+
     private func heard(_ text: String) {
         guard state == .listening else { return }
-        state = .idle
-        partialText = ""
-        if text.isEmpty {
-            answer("No te he oído. Toca el micrófono y vuelve a intentarlo.")
-        } else {
+        if !text.isEmpty {
             send(text)
+        } else if wasCalledByName {
+            // Quizá solo se mencionó el nombre: mejor volver al reposo sin decir nada.
+            rest()
+        } else {
+            answer("No te he oído. Toca el micrófono y vuelve a intentarlo.")
         }
     }
 
     private func answer(_ text: String) {
+        stopListening()
         messages.append(Message(author: .assistant, text: text))
+        guard isOnScreen else {
+            state = .idle
+            return
+        }
         state = .speaking
         speaker.speak(text)
     }
+
+    private func interrupted(canResume: Bool) {
+        isAwaitingName = false
+        partialText = ""
+        if state == .speaking, !canResume {
+            stopSpeaking()
+            state = .idle
+        }
+        if state == .listening { state = .idle }
+        if canResume { waitForName() }
+    }
+
+    private func stopListening() {
+        listener.cancel()
+        isAwaitingName = false
+        partialText = ""
+    }
+
+    private func stopSpeaking() {
+        speaker.stop()
+        mouthMovement?.cancel()
+        mouth = .closed
+    }
+
+    private func moveMouth(saying word: String) {
+        mouthMovement?.cancel()
+        mouthMovement = Task {
+            for shape in MouthShape.shapes(for: word) {
+                mouth = shape
+                try? await Task.sleep(for: .milliseconds(95))
+                guard !Task.isCancelled else { return }
+            }
+            mouth = .closed
+        }
+    }
+
+    // MARK: - Respuestas
 
     private func reply(to text: String) async -> String {
         let builder = ReplyBuilder()

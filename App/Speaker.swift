@@ -3,6 +3,8 @@ import AVFoundation
 /// Lee las respuestas en voz alta con las voces del iPhone.
 @MainActor
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+    /// Avisa de cada palabra justo antes de decirla.
+    var onWord: (String) -> Void = { _ in }
     var onFinish: () -> Void = {}
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -37,6 +39,17 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
             .filter { $0.language == language }
             .max { $0.quality.rawValue < $1.quality.rawValue }
             ?? AVSpeechSynthesisVoice(language: "es-ES")
+    }
+
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
+    ) {
+        let word = (utterance.speechString as NSString).substring(with: range)
+        let speaking = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            guard let current, ObjectIdentifier(current) == speaking else { return }
+            onWord(word)
+        }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

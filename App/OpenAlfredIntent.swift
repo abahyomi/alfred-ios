@@ -1,11 +1,15 @@
 import AppIntents
 
-/// Permite decir «Oye Siri, abre el asistente Alfred» o poner la app en el botón Acción.
+/// Permite decir «Oye Siri, hablar con Alfred» con la app cerrada, o ponerla en el botón Acción.
 struct OpenAlfredIntent: AppIntent {
     static let title: LocalizedStringResource = "Hablar con Alfred"
     static let openAppWhenRun = true
 
-    func perform() async throws -> some IntentResult { .result() }
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        Assistant.shared.listenNow()
+        return .result()
+    }
 }
 
 struct AlfredShortcuts: AppShortcutsProvider {
