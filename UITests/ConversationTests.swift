@@ -17,6 +17,12 @@ final class ConversationTests: XCTestCase {
         ask("Eventos importantes", expecting: "eventos? para|No tienes eventos|ninguno marcado")
         ask("¿Qué tiempo hace en Madrid?", expecting: "Ahora mismo en Madrid hay")
         capture("2-conversacion")
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            capture("2-conversacion-horizontal")
+            XCUIDevice.shared.orientation = .portrait
+        }
     }
 
     /// Oye su nombre, escucha la pregunta, responde y vuelve al reposo sin tocar nada.

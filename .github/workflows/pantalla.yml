@@ -12,6 +12,10 @@ permissions:
 jobs:
   simulador:
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        dispositivo: [iPhone, iPad]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -19,7 +23,7 @@ jobs:
       - run: xcodegen generate
       - name: Preparar el simulador
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][-1].udid')
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.dispositivo }}"))][-1].udid')
           echo "SIM=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id"
@@ -43,6 +47,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
-          zip -qrj capturas.zip capturas
+          zip -qrj capturas-${{ matrix.dispositivo }}.zip capturas
           gh release view capturas >/dev/null 2>&1 || gh release create capturas --prerelease --target "$GITHUB_SHA" --title "Capturas de las pruebas" --notes "Pantallas de la última prueba en el simulador."
-          gh release upload capturas capturas.zip --clobber
+          gh release upload capturas capturas-${{ matrix.dispositivo }}.zip --clobber

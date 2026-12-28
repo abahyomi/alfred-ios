@@ -33,7 +33,7 @@ Nada, dentro de estos límites:
 
 ## Instalarla desde Windows
 
-Necesitas un iPhone con iOS 17 o posterior y su cable.
+Necesitas un iPhone con iOS 17 o un iPad con iPadOS 17, o posteriores, y su cable. En el iPad los pasos son los mismos.
 
 1. Descarga [Alfred.ipa](https://github.com/abahyomi/alfred-ios/releases/download/ultima/Alfred.ipa) con tu sesión de GitHub iniciada.
 2. Instala iTunes e iCloud desde la web de Apple. Las versiones de Microsoft Store no sirven.

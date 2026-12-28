@@ -51,7 +51,7 @@ final class SpeechListener {
 
         guard let recognizer = Self.spanishRecognizer(onDevice: mode == .name) else {
             throw AssistantError(mode == .name
-                ? "Este iPhone no puede esperar mi nombre sin conexión. Toca el micrófono para hablarme."
+                ? "Este dispositivo no puede esperar mi nombre sin conexión. Toca el micrófono para hablarme."
                 : "El reconocimiento de voz no está disponible ahora. Puedes escribirme la pregunta.")
         }
         self.recognizer = recognizer

@@ -2,6 +2,10 @@ import SwiftUI
 
 struct ConversationView: View {
     let assistant: Assistant
+    /// En el iPad hay sitio para una cara más grande, pero las líneas no deben cruzar toda la pantalla.
+    @Environment(\.horizontalSizeClass) private var width
+    private let readableWidth: CGFloat = 640
+
     @State private var draft = ""
     @State private var visibleHeight: CGFloat = 0
     @FocusState private var isWriting: Bool
@@ -15,7 +19,7 @@ struct ConversationView: View {
             VStack(spacing: 0) {
                 FaceView(mode: faceMode, mouth: assistant.mouth)
                     // Con el teclado abierto, la conversación necesita el sitio.
-                    .frame(height: isWriting ? 84 : 200)
+                    .frame(height: isWriting ? 84 : (width == .regular ? 300 : 200))
                     .padding(.vertical, 8)
                     .onTapGesture(perform: assistant.toggleMicrophone)
                 conversation
@@ -41,6 +45,8 @@ struct ConversationView: View {
                     ForEach(assistant.messages) { MessageRow(message: $0) }
                 }
                 .padding()
+                .frame(maxWidth: readableWidth)
+                .frame(maxWidth: .infinity)
             }
             // Mantiene a la vista lo último cuando se abre o se cierra el teclado.
             .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom)
@@ -103,6 +109,8 @@ struct ConversationView: View {
                 }
         }
         .padding()
+        .frame(maxWidth: readableWidth)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 
