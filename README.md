@@ -21,6 +21,15 @@ invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
 - **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
 
+## Una voz más natural
+
+Alfred usa la mejor voz masculina en español que haya en el dispositivo. La que viene instalada suena robótica. Para
+mejorarla, gratis:
+
+1. Abre **Ajustes > Accesibilidad > Lectura y voz > Voces** (en iOS 17 y 18, **Contenido leído** en lugar de **Lectura y voz**).
+2. Entra en **Español** y descarga una voz masculina, como Jorge, en calidad **mejorada** o **premium** si aparece.
+3. Vuelve a Alfred: la usará sin configurar nada. Las voces de Siri no sirven, porque Apple no las comparte con otras apps.
+
 ## Lo que cuesta
 
 Nada, dentro de estos límites:

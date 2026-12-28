@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 
 /// Recorre la app como lo haría una persona.
@@ -55,6 +56,18 @@ final class ConversationTests: XCTestCase {
         capture("7-tras-escuchar")
         XCTAssertEqual(app.state, .runningForeground)
         ask("¿Qué hora es?", expecting: "Son las|Es la")
+    }
+
+    /// Deja constancia de las voces en español que trae el sistema.
+    func testListsSpanishVoices() {
+        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("es") }
+        let list = XCTAttachment(string: voices
+            .map { "\($0.language) \($0.name) sexo:\($0.gender.rawValue) calidad:\($0.quality.rawValue) \($0.identifier)" }
+            .joined(separator: "\n"))
+        list.name = "voces"
+        list.lifetime = .keepAlways
+        add(list)
+        XCTAssertFalse(voices.isEmpty)
     }
 
     private func launch(hearing phrase: String) {

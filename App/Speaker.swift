@@ -32,12 +32,27 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.stopSpeaking(at: .immediate)
     }
 
-    /// La voz en español de mejor calidad que haya descargada.
+    /// Hay una voz masculina natural descargada. iOS no deja que la app la descargue por su cuenta.
+    static var hasNaturalVoice: Bool {
+        guard let voice else { return false }
+        return voice.gender == .male && voice.quality != .default
+    }
+
+    /// La voz masculina en español más natural que haya en el dispositivo.
     private static var voice: AVSpeechSynthesisVoice? {
         let language = Locale.preferredLanguages.first { $0.hasPrefix("es") } ?? "es-ES"
+        func score(_ voice: AVSpeechSynthesisVoice) -> Int {
+            var score = 0
+            if voice.gender == .male { score += 100 }
+            // Las voces Eloquence vienen instaladas, pero son las más robóticas.
+            if !voice.identifier.contains("eloquence") { score += 50 }
+            score += voice.quality.rawValue * 10
+            if voice.language == language { score += 5 }
+            return score
+        }
         return AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == language }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
+            .filter { $0.language.hasPrefix("es") }
+            .max { score($0) < score($1) }
             ?? AVSpeechSynthesisVoice(language: "es-ES")
     }
 
