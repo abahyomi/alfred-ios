@@ -10,6 +10,14 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(WakeWord.command(in: "Alfred"), "")
         XCTAssertNil(WakeWord.command(in: "qué hora es"))
         XCTAssertNil(WakeWord.command(in: ""))
+        XCTAssertEqual(WakeWord.command(in: "Hola Alfred"), "Hola")
+        XCTAssertEqual(WakeWord.command(in: "¿Cómo estás, Alfred?"), "Cómo estás")
+        XCTAssertEqual(WakeWord.command(in: "pues eso, buenos días Alfred"), "buenos días")
+        XCTAssertEqual(WakeWord.command(in: "Buenas tardes"), "Buenas tardes")
+        XCTAssertEqual(WakeWord.command(in: "buenas noches, ¿qué tengo mañana?"), "buenas noches qué tengo mañana")
+        XCTAssertEqual(WakeWord.command(in: "buenos días Alfred qué día es hoy"), "qué día es hoy")
+        XCTAssertNil(WakeWord.command(in: "hola, ¿cómo estás?"))
+        XCTAssertNil(WakeWord.command(in: "hace buenos"))
     }
 
     func testMouthShapes() {

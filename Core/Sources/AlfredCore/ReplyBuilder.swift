@@ -153,6 +153,24 @@ public struct ReplyBuilder {
         return text
     }
 
+    /// Devuelve el saludo con las mismas palabras: a «buenas tardes», «buenas tardes».
+    public static func greeting(for text: String) -> String {
+        let keys = CommandParser.words(in: text).map(\.key)
+        let salutation = keys.contains("dias") ? "¡Buenos días!"
+            : keys.contains("tardes") ? "¡Buenas tardes!"
+            : keys.contains("noches") ? "¡Buenas noches!" : "¡Hola!"
+        return salutation + (CommandParser.asksHowAlfredIs(keys) ? " Estoy muy bien, gracias." : "") + " ¿En qué te ayudo?"
+    }
+
+    /// La despedida de Alfred al terminar la conversación.
+    public static func farewell(for text: String) -> String {
+        let keys = Set(CommandParser.words(in: text).map(\.key))
+        let opening = keys.contains("gracias") ? "De nada."
+            : !keys.isDisjoint(with: ["chao", "chau", "adios", "hasta"]) ? "¡Hasta luego!"
+            : keys.contains("perfecto") ? "Genial." : "Vale."
+        return opening + " Si me necesitas, llámame."
+    }
+
     private func time(_ date: Date) -> String {
         let hour = calendar.component(.hour, from: date)
         return "\(hour == 1 ? "a la" : "a las") \(format(date, "H:mm"))"

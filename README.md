@@ -17,7 +17,14 @@ invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
 ## Recordatorios
 
 Se guardan en la app Recordatorios y a su hora te avisa Alfred con una notificación, también cerrado o con el dispositivo
-bloqueado. Avisa el dispositivo en el que lo pediste. La primera vez hay que aceptar las notificaciones. Si no dices la hora:
+bloqueado. La primera vez hay que aceptar las notificaciones.
+
+Para que avisen el iPhone y el iPad, los dos necesitan la misma cuenta de Apple, con Recordatorios activado en Ajustes >
+tu nombre > iCloud, y las notificaciones de la app Recordatorios permitidas. En el otro dispositivo avisa Recordatorios, y también
+Alfred si se ha abierto o iOS lo ha despertado después de pedirlo. Por eso el aviso puede llegar dos veces. Sin conexión, solo
+avisa el dispositivo en el que lo pediste.
+
+Si no dices la hora:
 
 - «Por la mañana» son las 9:00; «al mediodía», las 12:00; «por la tarde», las 17:00; «por la noche», las 21:00.
 - «En un ratito» o «enseguida» son 10 minutos; «en un rato», 30; «luego» o «más tarde», 2 horas.
@@ -33,7 +40,8 @@ la interpreta ese modelo, que es gratuito y no envía nada fuera.
 ## Cómo se activa
 
 - **Con la app abierta:** di «Alfred, ¿qué tareas tengo hoy?». Responde y sigue escuchando, para que puedas
-  continuar sin repetir su nombre. Termina cuando le dices «gracias», «vale, perfecto», «para» o «adiós», o al tocar el botón. Mientras habla
+  continuar sin repetir su nombre. También empieza con «buenos días», «buenas tardes» o «buenas noches», aunque no digas su
+  nombre. Termina cuando le dices «gracias», «perfecto», «chao», «para» o «adiós», o al tocar el botón. Mientras habla
   no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
 - **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.

@@ -36,7 +36,7 @@ public struct CommandParser {
 
     private static let farewells: Set = [
         "para", "para ya", "para de escuchar", "deja de escuchar", "deja de escucharme", "ya no escuches", "no escuches mas",
-        "adios", "hasta luego", "hasta manana", "hasta pronto", "chao", "eso es todo", "eso es todo por hoy", "nada mas",
+        "adios", "hasta luego", "hasta manana", "hasta pronto", "chao", "chau", "chao chao", "eso es todo", "eso es todo por hoy", "nada mas",
         "no nada mas", "ya esta", "callate", "silencio", "basta", "basta ya", "stop", "termina", "descansa", "apagate",
         "desconectate", "duermete", "no gracias", "nada",
     ]
@@ -64,8 +64,26 @@ public struct CommandParser {
         return keys.contains(where: ["gracias", "perfecto", "listo"].contains) ? .thanks : .acknowledgment
     }
 
+    private static let wellbeing: Set = [
+        "como estas", "como estas hoy", "que tal", "que tal estas", "que tal todo", "como te va", "como va", "como va todo", "como andas",
+    ]
+
+    /// "Cómo estás, Alfred" o "qué tal": pregunta por él, sin pedir nada.
+    static func asksHowAlfredIs(_ keys: [String]) -> Bool {
+        let courtesies: Set = ["hola", "oye", "buenas", "buenos", "dias", "tardes", "noches", "alfred", "alfredo", "y", "tu"]
+        return wellbeing.contains(keys.filter { !courtesies.contains($0) }.joined(separator: " "))
+    }
+
+    /// Un saludo y nada más.
+    static func isGreeting(_ keys: [String]) -> Bool {
+        let hellos: Set = ["hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "hola buenas"]
+        let phrase = keys.joined(separator: " ")
+        return asksHowAlfredIs(keys) || hellos.contains(phrase) || (phrase.hasPrefix("hola ") && hellos.contains(String(phrase.dropFirst(5))))
+    }
+
     public func parse(_ text: String) -> Command {
         var words = Self.words(in: text)
+        if Self.asksHowAlfredIs(words.map(\.key)) { return .greeting }
         // "Oye Alfred, ..." o "Hola Alfred, ...": el saludo no forma parte de la petición.
         let fillers: Set = ["hola", "oye", "alfred", "alfredo", "buenas", "buenos", "dias", "tardes", "noches", "por", "favor"]
         while let first = words.first, fillers.contains(first.key),

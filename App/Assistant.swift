@@ -83,8 +83,14 @@ final class Assistant {
         if case .alfred(let voice) = Speaker.choice {
             Task.detached(priority: .utility) { await NeuralVoice.shared.prepare(voice: voice) }
         }
-        Task { notices.cancel(agenda.finished(among: await notices.pending())) }
+        Task { await updateNotices() }
         if !isAwaitingName { waitForName() }
+    }
+
+    /// Pone al día los avisos con lo que iCloud haya traído de los otros dispositivos.
+    func updateNotices() async {
+        await notices.update(with: await agenda.alfredReminders())
+        notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier)))
     }
 
     /// iOS no deja usar el micrófono con la app cerrada, así que se suelta todo.
@@ -303,15 +309,12 @@ final class Assistant {
                 text = builder.created(title: title, due: due, hasTime: hasTime) + warning
             case .time: text = builder.currentTime()
             case .date: text = builder.currentDate()
-            case .greeting: text = "¡Hola! ¿En qué te ayudo?"
+            case .greeting: text = ReplyBuilder.greeting(for: question)
             case .help: text = ReplyBuilder.help
-            case .thanks:
-                isInConversation = false
-                text = "De nada. Si me necesitas, llámame."
             case .acknowledgment: text = "Dime, ¿qué más necesitas?"
-            case .stop:
+            case .stop, .thanks:
                 isInConversation = false
-                text = "Vale. Si me necesitas, llámame."
+                text = ReplyBuilder.farewell(for: question)
             case .question(let question):
                 let reply = try await OnlineAnswers.answer(question, after: lastSearch)
                 lastSearch = Exchange(question: question, answer: reply.text)
@@ -349,7 +352,11 @@ final class Assistant {
 
     /// Programa el aviso. Devuelve lo que hay que contar a la persona si iOS no lo permite.
     private func notify(_ identifier: String, title: String, at date: Date) async -> String {
-        if await notices.schedule(identifier, title: title, at: date) { return "" }
+        if await notices.schedule(identifier, title: title, at: date) {
+            guard !agenda.syncsReminders, !UserDefaults.standard.bool(forKey: "explainedSync") else { return "" }
+            UserDefaults.standard.set(true, forKey: "explainedSync")
+            return " Solo te avisará este dispositivo. Para que avisen todos, activa Recordatorios en Ajustes, tu nombre, iCloud."
+        }
         return " Pero no puedo avisarte: activa mis notificaciones en Ajustes, Apps, Alfred."
     }
 

@@ -69,9 +69,29 @@ final class ParserTests: XCTestCase {
         for text in ["Gracias", "Muchas gracias", "Vale, gracias", "Vale, perfecto", "vale perfecto gracias", "ok, muchas gracias Alfred"] {
             XCTAssertEqual(parse(text), .thanks, text)
         }
+        for text in ["Chao", "chao Alfred", "vale, chao"] { XCTAssertEqual(parse(text), .stop, text) }
+        XCTAssertEqual(parse("Perfecto"), .thanks)
+        XCTAssertEqual(ReplyBuilder.farewell(for: "Vale, gracias"), "De nada. Si me necesitas, llámame.")
+        XCTAssertEqual(ReplyBuilder.farewell(for: "Chao"), "¡Hasta luego! Si me necesitas, llámame.")
         XCTAssertEqual(parse("vale"), .acknowledgment)
         XCTAssertEqual(parse("¿Para qué sirve el sol?"), .question("¿Para qué sirve el sol?"))
         XCTAssertEqual(parse("Alfred"), .greeting)
+    }
+
+    func testGreetings() {
+        let cases = [
+            ("Hola Alfred", "¡Hola! ¿En qué te ayudo?"),
+            ("Buenos días", "¡Buenos días! ¿En qué te ayudo?"),
+            ("Buenas tardes, Alfred", "¡Buenas tardes! ¿En qué te ayudo?"),
+            ("¿Cómo estás, Alfred?", "¡Hola! Estoy muy bien, gracias. ¿En qué te ayudo?"),
+            ("Buenas noches, ¿qué tal?", "¡Buenas noches! Estoy muy bien, gracias. ¿En qué te ayudo?"),
+        ]
+        for (text, reply) in cases {
+            XCTAssertEqual(parse(text), .greeting, text)
+            XCTAssertEqual(ReplyBuilder.greeting(for: text), reply, text)
+        }
+        XCTAssertEqual(parse("Buenos días, ¿qué tareas tengo hoy?"), .tasks(.today))
+        XCTAssertEqual(parse("¿Cómo está el tiempo hoy?"), .weather(.today, city: nil))
     }
 
     func testFollowUps() {

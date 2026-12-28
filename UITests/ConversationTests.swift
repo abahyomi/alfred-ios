@@ -33,7 +33,7 @@ final class ConversationTests: XCTestCase {
 
     /// Oye su nombre, responde, sigue escuchando sin que se le llame otra vez y para cuando se le pide.
     func testKeepsConversationOpen() {
-        launch(hearing: "buenos días Alfred ¿qué día es hoy?|¿qué hora es?|deja de escuchar")
+        launch(hearing: "buenas tardes|¿qué día es hoy?|¿qué hora es?|chao")
         waitForFace("En reposo")
         waitForFace("Escuchando")
         capture("3-escuchando")
@@ -42,10 +42,11 @@ final class ConversationTests: XCTestCase {
             capture("4-hablando-\(frame)")
             usleep(500_000)
         }
-        XCTAssertTrue(reply(matching: "Hoy es .*").exists)
+        XCTAssertTrue(reply(matching: "¡Buenas tardes! ¿En qué te ayudo\\?").exists)
+        XCTAssertTrue(reply(matching: "Hoy es .*").waitForExistence(timeout: 40))
         waitForFace("Escuchando")
         XCTAssertTrue(reply(matching: "(Son las|Es la) .*").waitForExistence(timeout: 40))
-        XCTAssertTrue(reply(matching: "Vale. Si me necesitas, llámame.").waitForExistence(timeout: 40))
+        XCTAssertTrue(reply(matching: "¡Hasta luego! Si me necesitas, llámame.").waitForExistence(timeout: 40))
         waitForFace("En reposo")
         XCTAssertEqual(app.staticTexts["estado"].label, "Di «Alfred» o toca el micrófono")
         capture("5-de-vuelta")
@@ -72,7 +73,12 @@ final class ConversationTests: XCTestCase {
         ask("en un rato", expecting: "Te recordaré «Beber agua» (hoy|mañana)")
         ask("recuérdame", expecting: "¿Qué quieres que te recuerde\\?")
         ask("llamar a Luis mañana por la tarde", expecting: "Te recordaré «Llamar a Luis» mañana a las 17:00")
+        ask("¿Cómo estás, Alfred?", expecting: "Estoy muy bien")
         ask("vale, gracias", expecting: "De nada")
+        app.terminate()
+        springboard.activate()
+        sleep(2)
+        capture("9-icono")
     }
 
     /// iOS solo pregunta la primera vez.
