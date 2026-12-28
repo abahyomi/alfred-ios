@@ -7,7 +7,7 @@ on:
     branches: [pruebas-pantalla]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   simulador:
@@ -31,13 +31,18 @@ jobs:
             xcrun simctl privacy "$SIM" grant "$permiso" com.alfred.asistente
           done
       - name: Probar
-        run: xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build -resultBundlePath resultado.xcresult
-      - name: Extraer capturas
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt
+      - name: Mostrar fallos
+        if: failure()
+        run: grep -hE "error:|Fatal|crash" salida.txt | sort -u | head -8 | sed 's/^/::error::/' || true
+      - name: Publicar capturas
         if: always()
-        run: xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: capturas
-          path: capturas
-          retention-days: 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
+          zip -qrj capturas.zip capturas
+          gh release view capturas >/dev/null 2>&1 || gh release create capturas --prerelease --target "$GITHUB_SHA" --title "Capturas de las pruebas" --notes "Pantallas de la última prueba en el simulador."
+          gh release upload capturas capturas.zip --clobber

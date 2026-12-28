@@ -28,8 +28,7 @@ Nada, dentro de estos límites:
 
 Necesitas un iPhone con iOS 17 o posterior y su cable.
 
-1. En GitHub, abre **Actions**, entra en la última ejecución de **Compilar app** y descarga **Alfred**.
-   Descomprime el archivo para obtener `Alfred.ipa`.
+1. Descarga [Alfred.ipa](https://github.com/abahyomi/alfred-ios/releases/download/ultima/Alfred.ipa) con tu sesión de GitHub iniciada.
 2. Instala iTunes e iCloud desde la web de Apple. Las versiones de Microsoft Store no sirven.
 3. Instala [Sideloadly](https://sideloadly.io/). No es de Apple. Según sus autores, tu contraseña solo se envía a Apple,
    pero puedes crear un Apple ID aparte para esto si lo prefieres.
@@ -51,3 +50,4 @@ La voz se procesa en el iPhone si tiene descargado el idioma; si no, la transcri
 - `Core/`: comprensión de frases y redacción de respuestas. Se prueba en cualquier sistema con `swift test --package-path Core`.
 - `App/`: pantalla, voz, calendario, recordatorios y clima. Solo compila en macOS.
 - `project.yml`: definición del proyecto para XcodeGen.
+- `UITests/`: recorrido por la app en el simulador. Se lanza a mano desde **Actions > Probar en el simulador**.

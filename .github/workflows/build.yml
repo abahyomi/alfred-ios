@@ -22,6 +22,8 @@ jobs:
     needs: pruebas
     runs-on: macos-26
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen
@@ -36,8 +38,9 @@ jobs:
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Alfred.app Payload/
           zip -qry Alfred.ipa Payload
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Alfred
-          path: Alfred.ipa
-          retention-days: 14
+      - name: Publicar para descargar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ultima >/dev/null 2>&1 || gh release create ultima --target main --title "Alfred" --notes "Última versión para instalar con Sideloadly."
+          gh release upload ultima Alfred.ipa --clobber
