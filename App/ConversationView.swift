@@ -3,6 +3,7 @@ import SwiftUI
 struct ConversationView: View {
     let assistant: Assistant
     @State private var draft = ""
+    @State private var visibleHeight: CGFloat = 0
     @FocusState private var isWriting: Bool
 
     private let suggestions = [
@@ -44,11 +45,22 @@ struct ConversationView: View {
             // Mantiene a la vista lo último cuando se abre o se cierra el teclado.
             .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: assistant.messages.count) {
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
+            // Un mensaje nuevo o el teclado, que cambia la altura, pueden tapar lo último.
+            .task(id: ScrollTrigger(messages: assistant.messages.count, height: visibleHeight)) {
                 guard let last = assistant.messages.last else { return }
+                withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                // El teclado sigue moviéndose un momento después.
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
                 withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
             }
         }
+    }
+
+    private struct ScrollTrigger: Equatable {
+        let messages: Int
+        let height: CGFloat
     }
 
     private var welcome: some View {
