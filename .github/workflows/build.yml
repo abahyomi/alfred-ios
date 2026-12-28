@@ -1,0 +1,43 @@
+name: Compilar app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test --package-path Core
+
+  app:
+    # macOS gasta la cuota gratuita diez veces más rápido que Linux: solo se usa si pasan las pruebas.
+    needs: pruebas
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compilar sin firma
+        run: >
+          xcodebuild build -project Alfred.xcodeproj -scheme Alfred -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+      - name: Crear Alfred.ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Alfred.app Payload/
+          zip -qry Alfred.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Alfred
+          path: Alfred.ipa
+          retention-days: 14
