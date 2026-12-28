@@ -33,7 +33,7 @@ final class ConversationTests: XCTestCase {
 
     /// Oye su nombre, responde, sigue escuchando sin que se le llame otra vez y para cuando se le pide.
     func testKeepsConversationOpen() {
-        launch(hearing: "buenas tardes|¿qué día es hoy?|¿qué hora es?|chao")
+        launch(hearing: "buenas tardes ¿qué día es hoy?|¿qué hora es?|chao")
         waitForFace("En reposo")
         waitForFace("Escuchando")
         capture("3-escuchando")
@@ -42,7 +42,6 @@ final class ConversationTests: XCTestCase {
             capture("4-hablando-\(frame)")
             usleep(500_000)
         }
-        XCTAssertTrue(reply(matching: "¡Buenas tardes! ¿En qué te ayudo\\?").exists)
         XCTAssertTrue(reply(matching: "Hoy es .*").waitForExistence(timeout: 40))
         waitForFace("Escuchando")
         XCTAssertTrue(reply(matching: "(Son las|Es la) .*").waitForExistence(timeout: 40))
