@@ -17,13 +17,14 @@ struct SettingsView: View {
             Form {
                 internet
                 Section {
-                    ForEach(1...NeuralVoice.count, id: \.self) { number in
+                    row("Alfred", detail: "Tranquila y cercana", voice: .alfred(NeuralVoice.main))
+                    ForEach(NeuralVoice.others, id: \.self) { number in
                         row("Voz \(number)", detail: "Masculina, incluida en Alfred", voice: .alfred(number))
                     }
                 } header: {
                     Text("Voces de Alfred")
                 } footer: {
-                    Text("Tócalas para oírlas. Son de Supertonic 3, de Supertone (licencia OpenRAIL-M), y funcionan sin internet.")
+                    Text("Tócalas para oírlas. Funcionan sin internet. La de Alfred es davefx, de Piper; las demás, Supertonic 3, de Supertone (licencia OpenRAIL-M).")
                 }
                 Section("Voces del dispositivo") {
                     ForEach(systemVoices, id: \.identifier) { voice in

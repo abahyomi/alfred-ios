@@ -65,8 +65,8 @@ final class Assistant {
 
     func appeared() {
         isOnScreen = true
-        if case .alfred = Speaker.choice {
-            Task.detached(priority: .utility) { await NeuralVoice.shared.prepare() }
+        if case .alfred(let voice) = Speaker.choice {
+            Task.detached(priority: .utility) { await NeuralVoice.shared.prepare(voice: voice) }
         }
         if !isAwaitingName { waitForName() }
     }

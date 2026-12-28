@@ -144,11 +144,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         case system(String)
     }
 
-    private static let choiceKey = "voice"
+    /// Las versiones anteriores usaban "voice"; así todas empiezan con la voz nueva de Alfred.
+    private static let choiceKey = "alfredVoice"
 
     static var choice: Voice {
         get {
-            guard let saved = UserDefaults.standard.string(forKey: choiceKey) else { return .alfred(3) }
+            guard let saved = UserDefaults.standard.string(forKey: choiceKey) else { return .alfred(NeuralVoice.main) }
             if let number = Int(saved) { return .alfred(number) }
             return .system(saved)
         }

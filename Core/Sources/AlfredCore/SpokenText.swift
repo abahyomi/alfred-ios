@@ -33,6 +33,8 @@ public enum SpokenText {
             guard let hour = Int(match[2]), let minute = Int(match[3]), hour < 24, minute < 60 else { return match[0] }
             return match[1] + time(hour: hour, minute: minute)
         }
+        // Los siglos y los reyes: "siglo XVI", "Alfonso XII".
+        text = replace(#"\b(?:[IVX]{2,}|(?<=siglo )[IVX])\b"#, in: text) { roman($0[0]).map(String.init) ?? $0[0] }
         // Miles con punto (1.250) y decimales con coma o punto (3,5).
         text = replace(#"\b\d{1,3}(?:\.\d{3})+\b"#, in: text) { $0[0].replacingOccurrences(of: ".", with: "") }
         text = replace(#"\b(\d+)[.,](\d+)\b"#, in: text) { match in
@@ -68,6 +70,15 @@ public enum SpokenText {
         default: "de la noche"
         }
         return "\(article)\(minutes) \(part)"
+    }
+
+    private static func roman(_ text: String) -> Int? {
+        guard text.range(of: "^X{0,3}(IX|IV|V?I{0,3})$", options: .regularExpression) != nil else { return nil }
+        let values = text.map { $0 == "X" ? 10 : $0 == "V" ? 5 : 1 }
+        return values.indices.reduce(0) { total, index in
+            let isSubtracted = index + 1 < values.count && values[index] < values[index + 1]
+            return total + (isSubtracted ? -values[index] : values[index])
+        }
     }
 
     private static func number(_ digits: String) -> String {

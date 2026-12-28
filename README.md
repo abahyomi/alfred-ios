@@ -33,9 +33,9 @@ Sin clave, Alfred responde con la Wikipedia en español. Si el dispositivo tiene
 
 ## La voz
 
-Alfred trae cinco voces masculinas propias, de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (licencia
-OpenRAIL-M), que funcionan sin internet. En los ajustes puedes oírlas y elegir una de ellas o cualquiera de las que tenga
-iOS. Las de Siri no aparecen, porque Apple no las comparte con otras apps.
+Alfred habla con una versión suavizada de «davefx», una voz masculina de [Piper](https://github.com/OHF-Voice/piper1-gpl)
+grabada en español y de uso libre (CC0). Funciona sin internet. En los ajustes puedes cambiarla por una de las cinco de
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (licencia OpenRAIL-M) o por cualquiera de las que tenga iOS. Las de Siri no aparecen, porque Apple no las comparte con otras apps.
 
 ## Lo que cuesta
 
@@ -77,6 +77,6 @@ descargado, esa pregunta la transcribe Apple.
 
 - `Core/`: comprensión de frases y redacción de respuestas. Se prueba en cualquier sistema con `swift test --package-path Core`.
 - `App/`: pantalla, voz, calendario, recordatorios y clima. Solo compila en macOS.
-- `preparar-voz.sh`: descarga el modelo de voz. Hay que ejecutarlo antes de XcodeGen.
+- `preparar-voz.sh`: descarga los modelos de voz. Hay que ejecutarlo antes de XcodeGen.
 - `project.yml`: definición del proyecto para XcodeGen.
 - `UITests/`: recorrido por la app en el simulador. Se lanza a mano desde **Actions > Probar en el simulador**.
