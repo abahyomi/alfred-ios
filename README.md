@@ -90,10 +90,16 @@ Necesitas un iPhone con iOS 17 o un iPad con iPadOS 17, o posteriores, y su cabl
 
 Para renovarla, deja Sideloadly abierto en el PC y conecta el iPhone por cable antes de que pasen los 7 días.
 
+## Compartir la memoria con el ordenador
+
+Hay una [versión para Windows](Windows/README.md). En **Ajustes > Memoria compartida**, elige la carpeta `Alfred` de tu iCloud Drive en
+cada dispositivo. Compartirán la conversación, los recordatorios, las tareas y los eventos.
+
 ## Privacidad
 
-No hay servidor propio. Las preguntas generales van a Exa o a Wikipedia, según hayas puesto clave o no; Exa puede
-guardarlas para mejorar su servicio. Tus tareas y eventos no se envían. La clave se guarda en el llavero del dispositivo.
+No hay servidor propio. Si activas la memoria compartida, la conversación, las tareas y los eventos de los próximos dos meses se guardan
+en tu iCloud Drive; si no, no salen del dispositivo. Las preguntas generales van a Exa o a Wikipedia, según hayas puesto clave o no; Exa puede
+guardarlas para mejorar su servicio. Tus tareas y eventos no se envían a esos servicios. La clave se guarda en el llavero del dispositivo.
 Al preguntar por el clima, Open-Meteo recibe la ciudad o tu ubicación redondeada a 1 km.
 Mientras espera su nombre, el sonido no sale del iPhone. Si tocas el micrófono y el iPhone no tiene el idioma
 descargado, esa pregunta la transcribe Apple.

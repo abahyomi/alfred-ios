@@ -1,0 +1,28 @@
+# Alfred para Windows
+
+La misma cara, voz y forma de entender que en iPhone y iPad, con la memoria compartida por iCloud Drive ([formato](../MEMORIA.md)).
+
+## Instalarlo
+
+1. Instala iCloud para Windows, inicia sesión con la misma cuenta de Apple y activa **iCloud Drive**. Si ya lo tienes por Sideloadly, usa ese.
+2. Abre `Instalar-Alfred.exe`. Windows puede avisar de que no conoce al editor, porque firmar programas es de pago: **Más información > Ejecutar de todas formas**.
+3. Acepta el micrófono si Windows lo pregunta. Alfred crea la carpeta `Alfred` en iCloud Drive.
+4. En el iPhone y el iPad: **Alfred > Ajustes > Memoria compartida > Elegir la carpeta** y elige `Alfred` en iCloud Drive.
+
+## Qué hace distinto
+
+- Escucha su nombre también con la ventana cerrada, mientras siga junto al reloj. El botón de la oreja lo desactiva.
+- **Ctrl + Mayús + Espacio** le habla desde cualquier programa.
+- Oye y habla sin internet, con [Zipformer de Kroko](https://github.com/k2-fsa/sherpa-onnx) y davefx de Piper.
+- Avisa de los recordatorios con hora mientras está en marcha. Se abre solo al encender el ordenador; se quita en los ajustes.
+- No puede leer Calendario ni Recordatorios de Apple: sabe lo que dejó escrito el iPhone o el iPad la última vez que se abrió Alfred.
+- Un recordatorio pedido aquí llega al iPhone cuando se abre Alfred allí o cuando iOS lo despierta, sin hora fija.
+- No tiene el modelo de Apple Intelligence: entiende las frases con las mismas reglas que el iPhone 14.
+
+## Para desarrollar
+
+`npm ci`, `node preparar-modelos.js` y `npm start`. `npm test` prueba la lógica en cualquier sistema.
+GitHub Actions compila el instalador, lo prueba en Windows y lo deja partido en la rama `descargas-windows`.
+
+- `core/`: traducción de `Core/` de Swift. Si cambia una regla hay que cambiarla en los dos lados; las pruebas son las mismas.
+- `main.js`: ventana, icono junto al reloj y avisos. `engine.js`: oído y voz, en un proceso aparte. `ui/`: la pantalla.
