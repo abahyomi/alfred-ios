@@ -7,13 +7,21 @@ options:
 packages:
   AlfredCore:
     path: Core
+  sherpa-onnx:
+    url: https://github.com/k2-fsa/sherpa-onnx
+    exactVersion: 2.0.4
 targets:
   Alfred:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      - path: Voice
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: AlfredCore
+      - package: sherpa-onnx
     settings:
       SWIFT_VERSION: "5.0"
       PRODUCT_BUNDLE_IDENTIFIER: com.alfred.asistente

@@ -15,50 +15,83 @@ public struct CommandParser {
         // "Oye Alfred, ..." o "Hola Alfred, ...": el saludo no forma parte de la petición.
         let hadGreeting = words.first.map { ["hola", "buenas", "buenos"].contains($0.key) } ?? false
         let fillers: Set = ["hola", "oye", "alfred", "alfredo", "buenas", "buenos", "dias", "tardes", "noches", "por", "favor"]
-        while let first = words.first, fillers.contains(first.key) { words.removeFirst() }
-        if words.isEmpty { return hadGreeting ? .greeting : .unknown(text) }
+        while let first = words.first, fillers.contains(first.key),
+              // El "por" de "por favor" sobra; el de "por qué", no.
+              !(first.key == "por" && words.dropFirst().first?.key != "favor") { words.removeFirst() }
+        if words.isEmpty { return hadGreeting ? .greeting : .question(text) }
 
+        if let search = parseSearch(words) { return search }
         if let reminder = parseReminder(words) { return reminder }
 
         let keys = words.map(\.key)
         let set = Set(keys)
         let period = self.period(in: keys)
+        let isPersonal = !set.isDisjoint(with: ["tengo", "mi", "mis", "me"])
+
+        if set.isSubset(of: ["que", "hora", "es", "son", "la", "tienes", "dime", "ahora", "me", "dices"]),
+           set.contains("hora") { return .time }
+        if set.isSubset(of: ["que", "dia", "fecha", "es", "hoy", "a", "estamos", "de", "la", "dime", "en"]),
+           set.contains("dia") || set.contains("fecha"), !set.isSuperset(of: ["de", "dia"]) { return .date }
+        if keys == ["ayuda"] || Self.contains(keys, ["que", "puedes", "hacer"]) || Self.contains(keys, ["que", "sabes", "hacer"]) {
+            return .help
+        }
+
+        // "¿Qué es la lluvia?" o "¿Quién inventó el calendario?" preguntan por el mundo, no por la agenda.
+        let isDefinition = ["es", "son", "fue", "significa", "era"].contains(keys.dropFirst().first ?? "")
+            && ["que", "quien", "quienes"].contains(keys[0])
+        let isGeneral = !isPersonal && (isDefinition || [
+            "quien", "quienes", "cuanto", "cuantos", "cuanta", "cuantas", "cuando", "donde", "por", "como", "cual", "cuales",
+        ].contains(keys[0]))
 
         let weatherWords: Set = [
             "clima", "llover", "llueve", "llovera", "lluvia", "temperatura", "paraguas",
             "grados", "nevar", "nieva", "pronostico",
         ]
-        let asksWeather = !set.isDisjoint(with: weatherWords)
-            || (set.contains("tiempo") && !set.contains("tengo"))
+        let asksTime = set.contains("tiempo") && !set.contains("tengo") && !set.contains("cuanto") && !set.contains("mucho")
+            && (keys.count <= 2 || period != nil || !set.isDisjoint(with: ["hace", "hara", "esta"]))
+        let asksWeather = !set.isDisjoint(with: weatherWords) || asksTime
             || (set.contains("hace") && !set.isDisjoint(with: ["frio", "calor", "sol", "viento"]))
-        if asksWeather { return .weather(period ?? .today, city: city(in: words)) }
+        let isWeatherNow = period != nil || !set.isDisjoint(with: ["hace", "va", "esta", "hay"])
+        if asksWeather, !isDefinition, !isGeneral || isWeatherNow {
+            return .weather(period ?? .today, city: city(in: words))
+        }
+        if isGeneral { return .question(text) }
 
         let asksTasks = !set.isDisjoint(with: [
-            "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes", "hacer",
-        ])
+            "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes",
+        ]) || (set.contains("hacer") && set.contains("tengo"))
         let asksEvents = !set.isDisjoint(with: [
             "evento", "eventos", "cita", "citas", "reunion", "reuniones", "calendario",
-        ])
+        ]) && (isPersonal || city(in: words) == nil)
         if asksTasks && asksEvents { return .summary(period ?? .today) }
-        if asksTasks, !set.contains("puedes"), !set.contains("sabes") { return .tasks(period ?? .today) }
+        if asksTasks { return .tasks(period ?? .today) }
         if asksEvents {
             let important = set.contains("importante") || set.contains("importantes")
             // Sin fecha, "eventos importantes" tiene más sentido para toda la semana.
             return .events(period ?? (important ? .week : .today), importantOnly: important)
         }
 
-        if set.contains("ayuda") || set.contains("puedes") || set.contains("sabes") {
-            if keys.contains("que") || keys.count <= 2 { return .help }
-        }
-        if set.contains("hora"), set.contains("es") || keys.count <= 2 { return .time }
-        if set.contains("dia") || set.contains("fecha"),
-           set.contains("es") || set.contains("estamos") || keys.count <= 2,
-           keys.count <= 6 { return .date }
-        if !set.isDisjoint(with: ["agenda", "resumen", "planes"])
-            || (set.contains("tengo") && (set.contains("que") || period != nil)) {
-            return .summary(period ?? .today)
-        }
-        return .unknown(text)
+        let asksAgenda = !set.isDisjoint(with: ["agenda", "resumen", "planes"])
+            && (keys.count <= 2 || period != nil || isPersonal || set.contains("dia"))
+        let asksWhatIHave = keys.suffix(2) == ["que", "tengo"]
+            || (set.contains("tengo") && period != nil)
+        if asksAgenda || asksWhatIHave { return .summary(period ?? .today) }
+        return .question(text)
+    }
+
+    private static func contains(_ keys: [String], _ phrase: [String]) -> Bool {
+        keys.indices.contains { keys[$0...].starts(with: phrase) }
+    }
+
+    /// "Busca en Google quién ganó la liga" pide buscar aunque hable de fechas o del tiempo.
+    private func parseSearch(_ words: [Word]) -> Command? {
+        let openings: [[String]] = [
+            ["busca", "en", "google"], ["buscame", "en", "google"], ["busca", "en", "internet"],
+            ["buscame", "en", "internet"], ["pregunta", "a", "google"], ["busca"], ["buscame"], ["googlea"],
+        ]
+        let keys = words.map(\.key)
+        guard let opening = openings.first(where: { keys.starts(with: $0) }), words.count > opening.count else { return nil }
+        return .question(words.dropFirst(opening.count).map(\.raw).joined(separator: " "))
     }
 
     // MARK: - Palabras

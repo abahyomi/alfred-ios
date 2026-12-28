@@ -42,9 +42,24 @@ final class ParserTests: XCTestCase {
             ("¿Qué día es hoy?", .date),
             ("¿Qué puedes hacer?", .help),
             ("Hola", .greeting),
-            ("¿Quién pintó Las Meninas?", .unknown("¿Quién pintó Las Meninas?")),
+            ("¿Quién pintó Las Meninas?", .question("¿Quién pintó Las Meninas?")),
         ]
         for (text, expected) in cases { XCTAssertEqual(parse(text), expected, text) }
+    }
+
+    /// Preguntas sobre el mundo que usan palabras de la agenda, del reloj o del clima.
+    func testGeneralQuestions() {
+        let questions = [
+            "¿Quién inventó el calendario?", "¿Cuántos días tiene un año?", "¿A qué hora es el partido del Madrid hoy?",
+            "¿Qué hora es en Tokio?", "¿Cuánto tiempo tarda la luz del Sol en llegar?", "¿Qué es la lluvia ácida?",
+            "¿Cómo hacer una tortilla?", "¿Por qué el cielo es azul?", "¿Qué puedo hacer en Madrid?",
+            "Hazme un resumen del Quijote", "eventos en Sevilla", "¿Qué hago si tengo fiebre?",
+            "¿Cuál es la temperatura del Sol?", "¿Qué día es el Día del Padre?", "Cuéntame un chiste",
+            "¿Cuándo es la final de la Champions?",
+        ]
+        for text in questions { XCTAssertEqual(parse(text), .question(text), text) }
+        XCTAssertEqual(parse("Alfred, busca en Google qué tiempo hace en Marte"), .question("qué tiempo hace en Marte"))
+        XCTAssertEqual(parse("busca recetas de paella"), .question("recetas de paella"))
     }
 
     func testWeather() {
@@ -54,6 +69,9 @@ final class ParserTests: XCTestCase {
             ("¿Va a llover mañana en Las Palmas?", .weather(.day(1), city: "Las Palmas")),
             ("¿Qué tiempo hará en A Coruña el domingo?", .weather(.day(6), city: "A Coruña")),
             ("¿Qué tiempo hará en la semana?", .weather(.week, city: nil)),
+            ("¿Cuándo va a llover?", .weather(.today, city: nil)),
+            ("¿Cómo está el tiempo hoy?", .weather(.today, city: nil)),
+            ("¿Cuántos grados hace?", .weather(.today, city: nil)),
             ("¿Hace frío en El Paso?", .weather(.today, city: "El Paso")),
             ("Temperatura en Málaga por la mañana", .weather(.today, city: "Málaga")),
         ]

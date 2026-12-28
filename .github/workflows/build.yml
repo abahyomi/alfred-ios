@@ -26,6 +26,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: Voice
+          key: ${{ hashFiles('preparar-voz.sh') }}
+      - run: ./preparar-voz.sh
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Compilar sin firma
@@ -43,5 +48,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir descarga
-          mv Alfred.ipa descarga/
+          # GitHub no admite archivos de más de 100 MB.
+          split -b 90m Alfred.ipa descarga/Alfred.ipa.
           ./publicar.sh descarga descargas

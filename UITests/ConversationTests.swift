@@ -16,6 +16,9 @@ final class ConversationTests: XCTestCase {
         ask("Recuérdame llamar a Ana mañana a las cinco", expecting: "Te recordaré «Llamar a Ana» mañana a las 17:00")
         ask("¿Qué tareas tengo mañana?", expecting: "Llamar a Ana a las 17:00")
         ask("Eventos importantes", expecting: "eventos?( importantes?)? para|No tienes eventos|ninguno marcado")
+        // Sin clave de Exa responde Wikipedia, a veces resumida por Apple Intelligence.
+        ask("¿Quién fue Miguel de Cervantes?", expecting: "[Ee]scritor|[Nn]ovelista|Quijote|[Pp]oeta")
+        capture("2-internet")
         ask("¿Qué tiempo hace en Madrid?", expecting: "Ahora mismo en Madrid hay")
         capture("2-conversacion")
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -37,7 +40,7 @@ final class ConversationTests: XCTestCase {
             capture("4-hablando-\(frame)")
             usleep(150_000)
         }
-        XCTAssertTrue(app.staticTexts["qué día es hoy"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hoy es '")).firstMatch.exists)
         waitForFace("En reposo")
         XCTAssertEqual(app.staticTexts["estado"].label, "Di «Alfred» o toca el micrófono")
         capture("5-de-vuelta")
@@ -46,15 +49,15 @@ final class ConversationTests: XCTestCase {
     /// Al elegir una voz se oye una muestra y queda guardada.
     func testChoosesVoice() {
         launch(hearing: "")
-        app.buttons["Elegir voz"].tap()
-        let voice = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paulina'")).firstMatch
+        app.buttons["Ajustes"].tap()
+        let voice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Voz 2'")).firstMatch
         XCTAssertTrue(voice.waitForExistence(timeout: 10))
         voice.tap()
         XCTAssertTrue(voice.isSelected)
-        capture("8-voces")
+        capture("8-ajustes")
         app.buttons["Listo"].tap()
         waitForFace("En reposo")
-        app.buttons["Elegir voz"].tap()
+        app.buttons["Ajustes"].tap()
         XCTAssertTrue(voice.waitForExistence(timeout: 10))
         XCTAssertTrue(voice.isSelected)
     }
@@ -88,28 +91,33 @@ final class ConversationTests: XCTestCase {
 
     private func launch(hearing phrase: String) {
         app.launchEnvironment["FRASE_SIMULADA"] = phrase
+        // Si la voz propia falla, la app se cierra en vez de recurrir a la del sistema.
+        app.launchEnvironment["VOZ_ESTRICTA"] = "1"
         app.launch()
     }
 
     private func waitForFace(_ mode: String) {
         let face = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'cara' AND value == %@", mode)).firstMatch
-        let found = face.waitForExistence(timeout: 20)
+        let found = face.waitForExistence(timeout: 40)
         if !found { capture("fallo") }
         XCTAssertTrue(found, "La cara no llega a «\(mode)»")
     }
 
     private func ask(_ question: String, expecting pattern: String) {
-        let field = app.textFields["O escribe aquí"]
+        let field = app.textFields["Escribe a Alfred"]
+        app.buttons["Escribir"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "El teclado no se abre solo")
         field.typeText(question + "\n")
         let reply = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*(\(pattern)).*")).firstMatch
-        let found = reply.waitForExistence(timeout: 20)
+        let found = reply.waitForExistence(timeout: 40)
         if !found { capture("fallo") }
         XCTAssertTrue(found, question)
         sleep(1)
-        let isVisible = reply.frame.maxY <= app.staticTexts["estado"].frame.minY
+        // En el iPad, el campo sigue debajo del chat; en el iPhone queda el texto de estado.
+        let limit = field.exists ? field.frame.minY : app.staticTexts["estado"].frame.minY
+        let isVisible = reply.frame.maxY <= limit
         if !isVisible { capture("fallo") }
         XCTAssertTrue(isVisible, "La respuesta a «\(question)» queda tapada")
     }

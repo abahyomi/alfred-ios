@@ -5,3 +5,4 @@ Payload/
 *.xcodeproj
 App/Info.plist
 .DS_Store
+Voice/

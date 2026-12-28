@@ -19,6 +19,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: Voice
+          key: ${{ hashFiles('preparar-voz.sh') }}
+      - run: ./preparar-voz.sh
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Preparar el simulador

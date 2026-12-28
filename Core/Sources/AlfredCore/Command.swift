@@ -31,5 +31,6 @@ public enum Command: Equatable, Sendable {
     case date
     case greeting
     case help
-    case unknown(String)
+    /// Cualquier otra cosa: se busca la respuesta en internet.
+    case question(String)
 }

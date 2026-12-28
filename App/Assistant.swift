@@ -8,6 +8,7 @@ struct Message: Identifiable {
     let id = UUID()
     let author: Author
     let text: String
+    var sources: [Source] = []
 }
 
 /// Une la voz, la comprensión de la frase y los datos del iPhone.
@@ -46,7 +47,6 @@ final class Assistant {
     private let agenda = AgendaStore()
     private let weather = WeatherService()
     private var work: Task<Void, Never>?
-    private var mouthMovement: Task<Void, Never>?
     private var isOnScreen = false
     private var wasCalledByName = false
 
@@ -55,7 +55,7 @@ final class Assistant {
         listener.onPartial = { [weak self] text in self?.partialText = text }
         listener.onFinish = { [weak self] text in self?.heard(text) }
         listener.onInterruption = { [weak self] canResume in self?.interrupted(canResume: canResume) }
-        speaker.onWord = { [weak self] word in self?.moveMouth(saying: word) }
+        speaker.onMouth = { [weak self] shape in self?.mouth = shape }
         speaker.onFinish = { [weak self] in
             if self?.state == .speaking { self?.rest() }
         }
@@ -65,6 +65,9 @@ final class Assistant {
 
     func appeared() {
         isOnScreen = true
+        if case .alfred = Speaker.choice {
+            Task.detached(priority: .utility) { await NeuralVoice.shared.prepare() }
+        }
         if !isAwaitingName { waitForName() }
     }
 
@@ -72,7 +75,7 @@ final class Assistant {
     func disappeared() {
         isOnScreen = false
         stopListening()
-        stopSpeaking()
+        speaker.stop()
         if state != .thinking { state = .idle }
     }
 
@@ -90,7 +93,7 @@ final class Assistant {
     func listenNow() {
         work?.cancel()
         stopListening()
-        stopSpeaking()
+        speaker.stop()
         wasCalledByName = false
         state = .listening
         work = Task {
@@ -98,7 +101,7 @@ final class Assistant {
                 _ = try await listener.start(.question)
             } catch {
                 guard !Task.isCancelled else { return }
-                answer(error.localizedDescription)
+                answer(Reply(text: error.localizedDescription))
             }
         }
     }
@@ -108,7 +111,7 @@ final class Assistant {
         guard !text.isEmpty, state != .thinking else { return }
         work?.cancel()
         stopListening()
-        stopSpeaking()
+        speaker.stop()
         messages.append(Message(author: .person, text: text))
         state = .thinking
         work = Task {
@@ -119,11 +122,11 @@ final class Assistant {
     }
 
     /// Cambia la voz y la deja oír.
-    func chooseVoice(_ identifier: String?) {
-        Speaker.chosenVoice = identifier
+    func chooseVoice(_ voice: Speaker.Voice) {
+        Speaker.choice = voice
         work?.cancel()
         stopListening()
-        stopSpeaking()
+        speaker.stop()
         state = .speaking
         speaker.speak("Hola, soy Alfred. ¿Qué te parece mi voz?")
     }
@@ -169,26 +172,26 @@ final class Assistant {
             // Quizá solo se mencionó el nombre: mejor volver al reposo sin decir nada.
             rest()
         } else {
-            answer("No te he oído. Toca el micrófono y vuelve a intentarlo.")
+            answer(Reply(text: "No te he oído. Toca el micrófono y vuelve a intentarlo."))
         }
     }
 
-    private func answer(_ text: String) {
+    private func answer(_ reply: Reply) {
         stopListening()
-        messages.append(Message(author: .assistant, text: text))
+        messages.append(Message(author: .assistant, text: reply.text, sources: reply.sources))
         guard isOnScreen else {
             state = .idle
             return
         }
         state = .speaking
-        speaker.speak(text)
+        speaker.speak(reply.text)
     }
 
     private func interrupted(canResume: Bool) {
         isAwaitingName = false
         partialText = ""
         if state == .speaking, !canResume {
-            stopSpeaking()
+            speaker.stop()
             state = .idle
         }
         if state == .listening { state = .idle }
@@ -201,54 +204,38 @@ final class Assistant {
         partialText = ""
     }
 
-    private func stopSpeaking() {
-        speaker.stop()
-        mouthMovement?.cancel()
-        mouth = .closed
-    }
-
-    private func moveMouth(saying word: String) {
-        mouthMovement?.cancel()
-        mouthMovement = Task {
-            for shape in MouthShape.shapes(for: word) {
-                mouth = shape
-                try? await Task.sleep(for: .milliseconds(95))
-                guard !Task.isCancelled else { return }
-            }
-            mouth = .closed
-        }
-    }
-
     // MARK: - Respuestas
 
-    private func reply(to text: String) async -> String {
+    private func reply(to question: String) async -> Reply {
         let builder = ReplyBuilder()
         do {
-            switch CommandParser().parse(text) {
+            let text: String
+            switch CommandParser().parse(question) {
             case .tasks(let period):
-                return builder.tasks(try await agenda.tasks(), period: period)
+                text = builder.tasks(try await agenda.tasks(), period: period)
             case .events(let period, let importantOnly):
-                return builder.events(try await agenda.events(in: period), period: period, importantOnly: importantOnly)
+                text = builder.events(try await agenda.events(in: period), period: period, importantOnly: importantOnly)
             case .weather(let period, let city):
                 let (forecast, place) = try await weather.forecast(city: city)
-                return builder.weather(forecast, period: period, place: place)
+                text = builder.weather(forecast, period: period, place: place)
             case .summary(let period):
-                return await summary(period, builder: builder)
+                text = await summary(period, builder: builder)
             case .createReminder(let title, let due, let hasTime):
                 guard !title.isEmpty else {
-                    return "¿Qué quieres que te recuerde? Dímelo en una sola frase, como «recuérdame comprar pan mañana»."
+                    return Reply(text: "¿Qué quieres que te recuerde? Dímelo en una sola frase, como «recuérdame comprar pan mañana».")
                 }
                 try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
-                return builder.created(title: title, due: due, hasTime: hasTime)
-            case .time: return builder.currentTime()
-            case .date: return builder.currentDate()
-            case .greeting: return "¡Hola! ¿En qué te ayudo?"
-            case .help: return ReplyBuilder.help
-            case .unknown(let question):
-                return await OpenQuestions.answer(question) ?? "Eso todavía no lo sé responder. " + ReplyBuilder.help
+                text = builder.created(title: title, due: due, hasTime: hasTime)
+            case .time: text = builder.currentTime()
+            case .date: text = builder.currentDate()
+            case .greeting: text = "¡Hola! ¿En qué te ayudo?"
+            case .help: text = ReplyBuilder.help
+            case .question(let question):
+                return try await OnlineAnswers.answer(question)
             }
+            return Reply(text: text)
         } catch {
-            return error.localizedDescription
+            return Reply(text: error.localizedDescription)
         }
     }
 

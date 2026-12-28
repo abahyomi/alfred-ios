@@ -1,15 +1,18 @@
 import SwiftUI
 
+/// En el iPhone, la cara va encima del chat. En el iPad, la cara llena la pantalla y el chat sale por la izquierda.
 struct ConversationView: View {
     let assistant: Assistant
-    /// En el iPad hay sitio para una cara más grande, pero las líneas no deben cruzar toda la pantalla.
-    @Environment(\.horizontalSizeClass) private var width
-    private let readableWidth: CGFloat = 640
 
+    @Environment(\.horizontalSizeClass) private var width
     @State private var draft = ""
-    @State private var isChoosingVoice = false
+    @State private var isTyping = false
+    @State private var isChatOpen = false
+    @State private var isShowingSettings = false
     @State private var visibleHeight: CGFloat = 0
-    @FocusState private var isWriting: Bool
+    @FocusState private var isFieldFocused: Bool
+
+    private var isWide: Bool { width == .regular }
 
     private let suggestions = [
         "¿Qué tareas tengo hoy?", "Eventos importantes", "¿Qué tiempo hace?", "Resumen del día",
@@ -17,31 +20,141 @@ struct ConversationView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                FaceView(mode: faceMode, mouth: assistant.mouth)
-                    // Con el teclado abierto, la conversación necesita el sitio.
-                    .frame(height: isWriting ? 84 : (width == .regular ? 300 : 200))
-                    .padding(.vertical, 8)
-                    .onTapGesture(perform: assistant.toggleMicrophone)
-                conversation
+            Group {
+                if isWide { wideLayout } else { compactLayout }
             }
-            .animation(.snappy, value: isWriting)
-            .sheet(isPresented: $isChoosingVoice) { VoicePicker(assistant: assistant) }
-            .safeAreaInset(edge: .bottom) { controls }
+            .background(Color(.systemBackground))
             .navigationTitle("Alfred")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Elegir voz", systemImage: "person.wave.2") { isChoosingVoice = true }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(assistant.listensForName ? "Dejar de esperar mi nombre" : "Esperar mi nombre",
-                           systemImage: assistant.listensForName ? "ear" : "ear.trianglebadge.exclamationmark") {
-                        assistant.listensForName.toggle()
-                    }
-                }
+            .toolbar { toolbar }
+            .sheet(isPresented: $isShowingSettings) { SettingsView(assistant: assistant) }
+            .onChange(of: isFieldFocused) {
+                if !isFieldFocused, draft.isEmpty { isTyping = false }
             }
         }
+    }
+
+    // MARK: - Distribución
+
+    private var compactLayout: some View {
+        VStack(spacing: 0) {
+            face
+                // Con el teclado abierto, la conversación necesita el sitio.
+                .frame(height: isFieldFocused ? 84 : 200)
+                .padding(.vertical, 8)
+            conversation
+            VStack(spacing: 12) {
+                statusText
+                if isTyping { field } else { buttons }
+            }
+            .padding()
+        }
+        .animation(.snappy, value: isFieldFocused)
+        .animation(.snappy, value: isTyping)
+    }
+
+    private var wideLayout: some View {
+        HStack(spacing: 0) {
+            if isChatOpen {
+                VStack(spacing: 0) {
+                    conversation
+                    field.padding()
+                }
+                .frame(width: 360)
+                .overlay(alignment: .trailing) { Divider() }
+                .transition(.move(edge: .leading))
+            }
+            VStack(spacing: 20) {
+                face.frame(maxHeight: 620)
+                if !isChatOpen { caption }
+                statusText
+                buttons
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .animation(.snappy, value: isChatOpen)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if isWide {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(isChatOpen ? "Ocultar chat" : "Mostrar chat", systemImage: "sidebar.left") { isChatOpen.toggle() }
+            }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button(assistant.listensForName ? "Dejar de esperar mi nombre" : "Esperar mi nombre",
+                   systemImage: assistant.listensForName ? "ear" : "ear.trianglebadge.exclamationmark") {
+                assistant.listensForName.toggle()
+            }
+            Button("Ajustes", systemImage: "gearshape") { isShowingSettings = true }
+        }
+    }
+
+    // MARK: - Piezas
+
+    private var face: some View {
+        FaceView(mode: faceMode, mouth: assistant.mouth)
+            .onTapGesture(perform: assistant.toggleMicrophone)
+    }
+
+    /// Lo último que ha dicho Alfred, cuando el chat está escondido.
+    private var caption: some View {
+        Text(assistant.messages.last { $0.author == .assistant }?.text ?? "¿En qué te ayudo?")
+            .font(.title2)
+            .multilineTextAlignment(.center)
+            .lineLimit(6)
+            .frame(maxWidth: 680)
+            .accessibilityIdentifier("respuesta")
+    }
+
+    private var statusText: some View {
+        Text(status)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .accessibilityIdentifier("estado")
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 28) {
+            CircleButton(
+                title: assistant.state == .idle ? "Hablar" : "Detener",
+                symbol: assistant.state == .idle ? "mic.fill" : "stop.fill",
+                color: assistant.state == .listening ? .red : .accentColor,
+                action: assistant.toggleMicrophone)
+            CircleButton(title: "Escribir", symbol: "keyboard", color: .accentColor, action: startTyping)
+        }
+    }
+
+    private var field: some View {
+        HStack {
+            TextField("Escribe a Alfred", text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .focused($isFieldFocused)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .onAppear { if isTyping { isFieldFocused = true } }
+            if !draft.isEmpty {
+                Button("Enviar", systemImage: "arrow.up.circle.fill", action: send)
+                    .labelStyle(.iconOnly)
+                    .font(.title2)
+            }
+        }
+    }
+
+    private func startTyping() {
+        isTyping = true
+        if isWide, isChatOpen { isFieldFocused = true }
+        if isWide { isChatOpen = true }
+    }
+
+    private func send() {
+        assistant.send(draft)
+        draft = ""
+        isFieldFocused = false
+        isTyping = false
     }
 
     private var conversation: some View {
@@ -52,8 +165,6 @@ struct ConversationView: View {
                     ForEach(assistant.messages) { MessageRow(message: $0) }
                 }
                 .padding()
-                .frame(maxWidth: readableWidth)
-                .frame(maxWidth: .infinity)
             }
             // Mantiene a la vista lo último cuando se abre o se cierra el teclado.
             .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom)
@@ -91,35 +202,7 @@ struct ConversationView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var controls: some View {
-        VStack(spacing: 12) {
-            Text(status)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("estado")
-            Button(action: assistant.toggleMicrophone) {
-                Image(systemName: assistant.state == .idle ? "mic.fill" : "stop.fill")
-                    .font(.title)
-                    .foregroundStyle(.white)
-                    .frame(width: 76, height: 76)
-                    .background(assistant.state == .listening ? Color.red : Color.accentColor, in: Circle())
-            }
-            .accessibilityLabel(assistant.state == .idle ? "Hablar" : "Detener")
-            TextField("O escribe aquí", text: $draft)
-                .textFieldStyle(.roundedBorder)
-                .focused($isWriting)
-                .submitLabel(.send)
-                .onSubmit {
-                    assistant.send(draft)
-                    draft = ""
-                }
-        }
-        .padding()
-        .frame(maxWidth: readableWidth)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-    }
+    // MARK: - Estado
 
     private var faceMode: FaceView.Mode {
         switch assistant.state {
@@ -141,17 +224,42 @@ struct ConversationView: View {
     }
 }
 
+private struct CircleButton: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 68, height: 68)
+                .background(color, in: Circle())
+        }
+        .accessibilityLabel(title)
+    }
+}
+
 private struct MessageRow: View {
     let message: Message
 
     var body: some View {
         let isPerson = message.author == .person
-        Text(message.text)
-            .textSelection(.enabled)
-            .padding(12)
-            .foregroundStyle(isPerson ? .white : .primary)
-            .background(isPerson ? Color.accentColor : Color(.secondarySystemBackground),
-                        in: RoundedRectangle(cornerRadius: 16))
-            .frame(maxWidth: .infinity, alignment: isPerson ? .trailing : .leading)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(message.text)
+                .textSelection(.enabled)
+            ForEach(message.sources, id: \.url) { source in
+                Link(destination: source.url) {
+                    Label(source.title, systemImage: "link").font(.footnote)
+                }
+            }
+        }
+        .padding(12)
+        .foregroundStyle(isPerson ? .white : .primary)
+        .background(isPerson ? Color.accentColor : Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, alignment: isPerson ? .trailing : .leading)
     }
 }

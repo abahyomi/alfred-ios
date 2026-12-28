@@ -9,7 +9,7 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio, con aviso |
-| Preguntas libres | Apple Intelligence, solo con iOS 26 o posterior y un iPhone compatible |
+| «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
 invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
@@ -21,14 +21,21 @@ invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
 - **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
 
+## Buscar en internet
+
+Google no ofrece ya una forma gratuita de consultar su buscador desde una app nueva. Alfred usa [Exa](https://exa.ai), que
+busca en la web y redacta la respuesta con sus fuentes:
+
+1. Crea una clave gratuita en [dashboard.exa.ai](https://dashboard.exa.ai/api-keys). No pide tarjeta.
+2. En Alfred, abre los ajustes (la rueda dentada), pega la clave y guárdala.
+
+Sin clave, Alfred responde con la Wikipedia en español. Si el dispositivo tiene Apple Intelligence, también la usa.
+
 ## La voz
 
-Toca el botón de arriba a la izquierda para oír las voces en español de tu dispositivo y elegir una. Si no eliges,
-Alfred usa la masculina más natural. iOS puede traer solo voces de mujer; descargar otras es gratis:
-
-1. Abre **Ajustes > Accesibilidad > Lectura y voz > Voces** (en iOS 17 y 18, **Contenido leído** en lugar de **Lectura y voz**).
-2. Entra en **Español** y descarga las que te gusten, en calidad **mejorada** o **premium** si aparece.
-3. Vuelve a Alfred y elígela. Las voces de Siri no aparecen, porque Apple no las comparte con otras apps.
+Alfred trae cinco voces masculinas propias, de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (licencia
+OpenRAIL-M), que funcionan sin internet. En los ajustes puedes oírlas y elegir una de ellas o cualquiera de las que tenga
+iOS. Las de Siri no aparecen, porque Apple no las comparte con otras apps.
 
 ## Lo que cuesta
 
@@ -38,13 +45,15 @@ Nada, dentro de estos límites:
   Sin tarjeta guardada en GitHub, al agotarlos se detiene y no cobra.
 - **Instalar:** con un Apple ID gratuito la app caduca a los 7 días y hay que renovarla desde el PC. No se borra nada:
   tus tareas y eventos están en las apps de Apple. Evitarlo exige la cuenta de desarrollador de Apple, que es de pago.
+- **Búsqueda:** Exa incluye 10 dólares al mes, unas 2.000 preguntas. Sin tarjeta no puede cobrarte.
 - **Clima:** Open-Meteo es gratis para uso personal, sin publicidad ni suscripciones.
 
 ## Instalarla desde Windows
 
 Necesitas un iPhone con iOS 17 o un iPad con iPadOS 17, o posteriores, y su cable. En el iPad los pasos son los mismos.
 
-1. Descarga [Alfred.ipa](https://github.com/abahyomi/alfred-ios/raw/descargas/Alfred.ipa) con tu sesión de GitHub iniciada.
+1. Consigue `Alfred.ipa`. Está en la rama `descargas`, en dos partes porque GitHub no admite archivos tan grandes.
+   Descárgalas y únelas en Windows con `copy /b Alfred.ipa.aa+Alfred.ipa.ab Alfred.ipa`.
 2. Instala iTunes e iCloud desde la web de Apple. Las versiones de Microsoft Store no sirven.
 3. Instala [Sideloadly](https://sideloadly.io/). No es de Apple. Según sus autores, tu contraseña solo se envía a Apple,
    pero puedes crear un Apple ID aparte para esto si lo prefieres.
@@ -58,7 +67,9 @@ Para renovarla, deja Sideloadly abierto en el PC y conecta el iPhone por cable a
 
 ## Privacidad
 
-No hay servidor propio. Al preguntar por el clima, Open-Meteo recibe la ciudad o tu ubicación redondeada a 1 km.
+No hay servidor propio. Las preguntas generales van a Exa o a Wikipedia, según hayas puesto clave o no; Exa puede
+guardarlas para mejorar su servicio. Tus tareas y eventos no se envían. La clave se guarda en el llavero del dispositivo.
+Al preguntar por el clima, Open-Meteo recibe la ciudad o tu ubicación redondeada a 1 km.
 Mientras espera su nombre, el sonido no sale del iPhone. Si tocas el micrófono y el iPhone no tiene el idioma
 descargado, esa pregunta la transcribe Apple.
 
@@ -66,5 +77,6 @@ descargado, esa pregunta la transcribe Apple.
 
 - `Core/`: comprensión de frases y redacción de respuestas. Se prueba en cualquier sistema con `swift test --package-path Core`.
 - `App/`: pantalla, voz, calendario, recordatorios y clima. Solo compila en macOS.
+- `preparar-voz.sh`: descarga el modelo de voz. Hay que ejecutarlo antes de XcodeGen.
 - `project.yml`: definición del proyecto para XcodeGen.
 - `UITests/`: recorrido por la app en el simulador. Se lanza a mano desde **Actions > Probar en el simulador**.
