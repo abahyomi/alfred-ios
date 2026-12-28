@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     let assistant: Assistant
@@ -12,10 +13,13 @@ struct SettingsView: View {
     @State private var newKey = ""
     @State private var keyStatus: String?
     @State private var isChecking = false
+    @State private var isChoosingFolder = false
+    @State private var isClearing = false
 
     var body: some View {
         NavigationStack {
             Form {
+                sharing
                 internet
                 Section {
                     row("Alfred", detail: "Tranquila y cercana", voice: .alfred(NeuralVoice.main))
@@ -41,6 +45,33 @@ struct SettingsView: View {
         }
         // Al volver de los ajustes de iOS puede haber voces nuevas.
         .onChange(of: phase, initial: true) { systemVoices = Speaker.systemVoices }
+    }
+
+    // MARK: - Memoria compartida
+
+    private var sharing: some View {
+        Section {
+            if assistant.isSharing {
+                LabeledContent("Compartida", value: assistant.otherDevices.isEmpty
+                    ? "Esperando a otro dispositivo" : "Con \(assistant.otherDevices.formatted(.list(type: .and).locale(Locale(identifier: "es"))))")
+            }
+            Button(assistant.isSharing ? "Elegir otra carpeta" : "Elegir la carpeta") { isChoosingFolder = true }
+                .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+                    guard case .success(let folder) = result else { return }
+                    Task { await assistant.share(in: folder) }
+                }
+            if assistant.isSharing {
+                Button("Dejar de compartir", role: .destructive) { Task { await assistant.stopSharing() } }
+                Button("Borrar la conversación en todos", role: .destructive) { isClearing = true }
+                    .confirmationDialog("¿Borrar la conversación en todos tus dispositivos?", isPresented: $isClearing, titleVisibility: .visible) {
+                        Button("Borrar", role: .destructive) { assistant.clearConversation() }
+                    }
+            }
+        } header: {
+            Text("Memoria compartida")
+        } footer: {
+            Text(assistant.sharingProblem ?? "Elige la carpeta «Alfred» de tu iCloud Drive. Alfred guarda en ella la conversación, los recordatorios, las tareas y los eventos de los próximos dos meses, para conocerlos también en tus ordenadores.")
+        }
     }
 
     // MARK: - Internet

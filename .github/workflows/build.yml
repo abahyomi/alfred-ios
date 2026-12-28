@@ -3,6 +3,8 @@ name: Compilar app
 on:
   push:
     branches: [main]
+    # Los cambios de la versión de Windows no gastan minutos de Mac.
+    paths-ignore: ["Windows/**", ".github/workflows/windows.yml", "*.md"]
   workflow_dispatch:
 
 permissions:

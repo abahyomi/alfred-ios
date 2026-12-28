@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public struct Source: Decodable, Equatable, Sendable {
+public struct Source: Codable, Equatable, Sendable {
     public let title: String
     public let url: URL
 

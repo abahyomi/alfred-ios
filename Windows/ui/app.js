@@ -1,0 +1,145 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const element = (name, properties = {}) => Object.assign(document.createElement(name), properties);
+
+const face = new Face($('face').querySelector('canvas'));
+const player = new Player({ onMouth: (shape) => { face.mouth = shape; }, onEnd: alfred.played });
+let view = null;
+let shown = '';
+
+// MARK: Pantalla
+
+function status({ state, partialText, isAwaitingName, notice }) {
+  if (state === 'idle') return notice ?? (isAwaitingName ? 'Di «Alfred» o toca el micrófono' : 'Toca el micrófono y habla');
+  if (state === 'listening') return partialText || 'Te escucho… Di «para» cuando quieras terminar';
+  return state === 'thinking' ? 'Un momento…' : 'Toca para interrumpir';
+}
+
+function paintMessages() {
+  const last = view.messages.at(-1);
+  const key = `${view.messages.length}|${last?.id}|${view.offersSearch}`;
+  if (key === shown) return;
+  shown = key;
+  $('messages').replaceChildren(...view.messages.flatMap((message, index) => {
+    const bubble = element('div', { className: `message ${message.author}` });
+    bubble.append(element('span', { textContent: message.text }));
+    for (const source of message.sources) bubble.append(element('a', { href: source.url, target: '_blank', textContent: source.title }));
+    if (view.offersSearch && message === last) bubble.append(element('button', { className: 'link', textContent: 'Activar la búsqueda en internet', onclick: openSettings }));
+    const isNew = message.from && message.from !== view.messages[index - 1]?.from;
+    return isNew ? [element('span', { className: `from ${message.author}`, textContent: `Desde ${message.from}` }), bubble] : [bubble];
+  }));
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+
+function paintSettings() {
+  const { hasKey, city, opensAtLogin, shortcut, version, sharing } = view.settings;
+  $('sharing').textContent = sharing.problem ?? (sharing.folder
+    ? `Alfred comparte la conversación, los recordatorios, las tareas y los eventos en ${sharing.folder}.`
+    : 'No encuentro iCloud Drive en este ordenador. Instala iCloud para Windows, inicia sesión y activa iCloud Drive; Alfred lo detectará solo.');
+  $('devices').replaceChildren(...sharing.devices.map(({ name, seen }) => element('li', {
+    textContent: `${name}, visto ${new Date(seen).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}` })));
+  if (document.activeElement !== $('city')) $('city').value = city ?? '';
+  $('key-form').hidden = hasKey;
+  $('key-remove').hidden = !hasKey;
+  if (!$('key-status').dataset.isResult) {
+    $('key-status').textContent = hasKey ? 'La búsqueda con Exa está activada.'
+      : 'Sin clave, Alfred responde con Wikipedia. Puedes usar la misma que en el iPhone. Exa recibe tus preguntas generales, pero no tus tareas ni tu calendario.';
+  }
+  $('login').checked = opensAtLogin;
+  $('shortcut').textContent = shortcut ? 'Para hablarle desde cualquier programa, pulsa Ctrl + Mayús + Espacio.' : '';
+  $('version').textContent = `Alfred ${version}`;
+}
+
+function paint(next) {
+  view = next;
+  const { state, messages, listensForName } = view;
+  document.body.classList.toggle('speaking', state === 'speaking');
+  face.setMode(state);
+  $('status').textContent = status(view);
+  $('caption').textContent = messages.findLast((message) => message.author === 'assistant')?.text ?? '¿En qué te ayudo?';
+  $('suggestions').hidden = messages.length > 0;
+  const isIdle = state === 'idle';
+  $('microphone').ariaLabel = isIdle ? 'Hablar' : 'Detener';
+  $('icon-microphone').style.display = isIdle ? '' : 'none';
+  $('icon-stop').style.display = isIdle ? 'none' : '';
+  $('ear').ariaLabel = $('ear').title = listensForName ? 'Dejar de esperar mi nombre' : 'Esperar mi nombre';
+  $('ear-off').style.display = listensForName ? 'none' : '';
+  paintMessages();
+  paintSettings();
+}
+
+function openChat(isOpen) {
+  document.body.classList.toggle('chat-open', isOpen);
+  $('chat-toggle').ariaExpanded = String(isOpen);
+  $('chat-toggle').ariaLabel = $('chat-toggle').title = isOpen ? 'Ocultar chat' : 'Mostrar chat';
+}
+
+function openSettings() {
+  delete $('key-status').dataset.isResult;
+  $('city-status').textContent = '';
+  $('settings').showModal();
+}
+
+// MARK: Lo que hace la persona
+
+openChat(false);
+$('chat-toggle').onclick = () => openChat(!document.body.classList.contains('chat-open'));
+$('write').onclick = () => {
+  openChat(true);
+  // La casilla aún está oculta en este instante.
+  setTimeout(() => $('draft').focus(), 50);
+};
+$('face').onclick = $('microphone').onclick = () => alfred.toggle();
+$('ear').onclick = () => alfred.listensForName(!view.listensForName);
+$('draft').oninput = () => { $('submit').hidden = !$('draft').value.trim(); };
+$('form').onsubmit = (event) => {
+  event.preventDefault();
+  if (view?.state === 'thinking') return;
+  alfred.send($('draft').value);
+  $('draft').value = '';
+  $('submit').hidden = true;
+};
+for (const text of ['¿Qué tareas tengo hoy?', 'Eventos importantes', '¿Qué tiempo hace?', 'Resumen del día']) {
+  $('suggestions').append(element('button', { textContent: text, onclick: () => alfred.send(text) }));
+}
+
+$('settings-open').onclick = openSettings;
+$('settings-close').onclick = () => $('settings').close();
+$('folder').onclick = () => alfred.chooseFolder();
+$('login').onchange = () => alfred.opensAtLogin($('login').checked);
+$('city-form').onsubmit = async (event) => {
+  event.preventDefault();
+  $('city-status').textContent = 'Buscando…';
+  $('city').blur();
+  $('city-status').textContent = await alfred.saveCity($('city').value) ?? 'Guardada.';
+};
+$('key-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (!$('key').value.trim()) return;
+  $('key-status').dataset.isResult = 'true';
+  $('key-status').textContent = 'Comprobando la clave…';
+  const problem = await alfred.saveKey($('key').value);
+  $('key-status').textContent = problem ? `No se ha guardado. ${problem}` : 'Funciona. Ya puedes preguntarle lo que quieras a Alfred.';
+  if (!problem) $('key').value = '';
+};
+$('key-remove').onclick = () => {
+  delete $('key-status').dataset.isResult;
+  alfred.saveKey('');
+};
+// Se borra al segundo clic, para que no ocurra sin querer.
+$('clear').onclick = () => {
+  const button = $('clear');
+  if (button.dataset.isSure) alfred.clear();
+  button.dataset.isSure = button.dataset.isSure ? '' : 'true';
+  button.textContent = button.dataset.isSure ? 'Pulsa otra vez para borrarla del todo' : 'Conversación borrada';
+};
+$('settings').onclose = () => {
+  $('clear').dataset.isSure = '';
+  $('clear').textContent = 'Borrar la conversación en todos los dispositivos';
+};
+
+alfred.onState(paint);
+alfred.onPlay((clip) => player.play(clip));
+alfred.onStop(() => player.stop());
+alfred.ready();
+new Microphone({ onSamples: alfred.audio, onStatus: alfred.microphone });

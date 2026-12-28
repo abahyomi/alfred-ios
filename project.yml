@@ -31,8 +31,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Alfred
-        CFBundleShortVersionString: "1.8"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "1.9"
+        CFBundleVersion: "9"
         CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
         UIBackgroundModes: [fetch]

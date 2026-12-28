@@ -1,0 +1,57 @@
+name: Compilar para Windows
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["Windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+    working-directory: Windows
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Windows/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: Windows/modelos
+          key: modelos-${{ hashFiles('Windows/preparar-modelos.js') }}
+      - run: npm ci
+      - run: npm test
+      - run: node preparar-modelos.js
+      - run: npm run dist
+      - name: Instalar y probar
+        run: |
+          cmd //c "dist\\Instalar-Alfred.exe /S"
+          exe="$(cygpath "$LOCALAPPDATA")/Programs/alfred/Alfred.exe"
+          for i in $(seq 60); do [ -f "$exe" ] && break; sleep 2; done
+          sleep 5
+          ls "$(dirname "$exe")"
+          taskkill //F //IM Alfred.exe || true
+          node prueba.js "$(cygpath -w "$exe")" capturas
+      - name: Publicar capturas
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ../publicar.sh capturas capturas-windows
+      - name: Publicar para descargar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir descarga
+          # GitHub no admite archivos de más de 100 MB.
+          split -b 90m dist/Instalar-Alfred.exe descarga/Instalar-Alfred.exe.
+          ../publicar.sh descarga descargas-windows

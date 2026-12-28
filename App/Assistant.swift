@@ -1,16 +1,20 @@
 import AlfredCore
 import Foundation
 import Observation
+import UIKit
 
 struct Message: Identifiable {
     enum Author { case person, assistant }
 
-    let id = UUID()
+    var id = UUID().uuidString.lowercased()
     let author: Author
     let text: String
+    var at = Date()
     var sources: [Source] = []
     /// Si conviene ofrecer la búsqueda en internet, que aún no está activada.
     var offersSearch = false
+    /// El otro dispositivo en el que se dijo, si no fue en este.
+    var device: String?
 }
 
 /// Une la voz, la comprensión de la frase y los datos del iPhone.
@@ -63,6 +67,19 @@ final class Assistant {
     /// Lo último que se buscó en internet. Las tareas y los eventos no se guardan aquí porque no deben salir del dispositivo.
     private var lastSearch: Exchange?
 
+    /// La memoria que se comparte con los otros dispositivos, si la persona ha elegido una carpeta.
+    private(set) var isSharing = SharedFolder.isChosen
+    private(set) var sharingProblem: String?
+    /// Los otros dispositivos con los que comparte.
+    private(set) var otherDevices: [String] = []
+    private var memory = LocalMemory.load(device: SharedFolder.device)
+    private var isExchanging = false
+    /// Ha habido algo nuevo mientras se compartía: hay que repetir.
+    private var hasNews = false
+    private var sharing: Task<Void, Never>?
+    /// Hasta qué mensaje de otro dispositivo se ha seguido el hilo.
+    private var contextDate = Date.distantPast
+
     private init() {
         listener.onName = { [weak self] in self?.called() }
         listener.onPartial = { [weak self] text in self?.partialText = text }
@@ -83,12 +100,22 @@ final class Assistant {
         if case .alfred(let voice) = Speaker.choice {
             Task.detached(priority: .utility) { await NeuralVoice.shared.prepare(voice: voice) }
         }
-        Task { await updateNotices() }
+        sharing?.cancel()
+        sharing = Task {
+            await updateNotices()
+            // Con Alfred en pantalla, lo que se diga en el ordenador aparece aquí al poco rato.
+            while !Task.isCancelled, isSharing {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled else { return }
+                await updateNotices()
+            }
+        }
         if !isAwaitingName { waitForName() }
     }
 
     /// Pone al día los avisos con lo que iCloud haya traído de los otros dispositivos.
     func updateNotices() async {
+        await exchangeMemory()
         await notices.update(with: await agenda.alfredReminders())
         notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier)))
     }
@@ -97,8 +124,17 @@ final class Assistant {
     func disappeared() {
         isOnScreen = false
         isInConversation = false
+        sharing?.cancel()
+        if isSharing {
+            // Un momento más para que lo último que se ha dicho llegue a la carpeta.
+            let pause = UIApplication.shared.beginBackgroundTask()
+            Task {
+                await exchangeMemory()
+                UIApplication.shared.endBackgroundTask(pause)
+            }
+        }
         if pendingReminder != nil {
-            Task { if let text = await chooseTime() { messages.append(Message(author: .assistant, text: text)) } }
+            Task { if let text = await chooseTime() { add(Message(author: .assistant, text: text)) } }
         }
         stopListening()
         speaker.stop()
@@ -128,7 +164,8 @@ final class Assistant {
         work?.cancel()
         stopListening()
         speaker.stop()
-        messages.append(Message(author: .person, text: text))
+        continueFromOtherDevice()
+        add(Message(author: .person, text: text))
         state = .thinking
         work = Task {
             let reply = await reply(to: text)
@@ -212,7 +249,7 @@ final class Assistant {
 
     private func answer(_ reply: Reply) {
         stopListening()
-        messages.append(Message(author: .assistant, text: reply.text, sources: reply.sources, offersSearch: reply.offersSearch))
+        add(Message(author: .assistant, text: reply.text, sources: reply.sources, offersSearch: reply.offersSearch))
         guard isOnScreen else {
             state = .idle
             return
@@ -237,6 +274,110 @@ final class Assistant {
         listener.cancel()
         isAwaitingName = false
         partialText = ""
+    }
+
+    // MARK: - Memoria compartida
+
+    private func add(_ message: Message) {
+        messages.append(message)
+        guard isSharing else { return }
+        memory.add(.init(id: message.id, author: message.author == .person ? .person : .assistant, text: message.text,
+                         at: message.at, sources: message.sources))
+        LocalMemory.save(memory)
+        Task { await exchangeMemory() }
+    }
+
+    /// Empieza a compartir en la carpeta elegida, con lo que ya se ha hablado.
+    func share(in folder: URL) async {
+        do {
+            try await agenda.requestAccess()
+            try await SharedFolder.shared.choose(folder)
+        } catch {
+            sharingProblem = error.localizedDescription
+            return
+        }
+        isSharing = true
+        for message in messages where !memory.messages.contains(where: { $0.id == message.id }) && message.device == nil {
+            memory.add(.init(id: message.id, author: message.author == .person ? .person : .assistant, text: message.text,
+                             at: message.at, sources: message.sources))
+        }
+        appeared()
+    }
+
+    func stopSharing() async {
+        isSharing = false
+        sharing?.cancel()
+        sharingProblem = nil
+        otherDevices = []
+        await SharedFolder.shared.forget()
+    }
+
+    /// Borra la conversación aquí y, al compartir, en los demás.
+    func clearConversation() {
+        messages = []
+        lastSearch = nil
+        lastCommand = nil
+        memory.clearMessages()
+        LocalMemory.save(memory)
+        Task { await exchangeMemory() }
+    }
+
+    /// Deja lo de este dispositivo en la carpeta y recoge lo de los demás.
+    private func exchangeMemory() async {
+        guard !isExchanging else {
+            hasNews = true
+            return
+        }
+        isExchanging = true
+        defer { isExchanging = false }
+        repeat {
+            hasNews = false
+            await exchangeOnce()
+        } while hasNews
+    }
+
+    private func exchangeOnce() async {
+        guard isSharing else { return }
+        do {
+            if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
+            let others = try await SharedFolder.shared.exchange(memory)
+            guard isSharing else { return }
+            if let known = try await agenda.importReminders(own: memory, others: others), known != memory.reminders {
+                memory.setReminders(known)
+                if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
+                _ = try await SharedFolder.shared.exchange(memory)
+            }
+            LocalMemory.save(memory)
+            sharingProblem = nil
+            otherDevices = others.map(\.device.name).sorted()
+            show(SharedDocument.conversation(others + [memory]))
+        } catch {
+            sharingProblem = error.localizedDescription
+        }
+    }
+
+    private func show(_ conversation: [(message: SharedDocument.Message, device: SharedDocument.Device)]) {
+        // Solo se repinta si hay algo nuevo, para no mover el chat mientras se lee.
+        guard conversation.map(\.message.id) != messages.map(\.id) else { return }
+        let known = Dictionary(messages.map { ($0.id, $0) }) { first, _ in first }
+        messages = conversation.map { message, device in
+            known[message.id] ?? Message(
+                id: message.id, author: message.author == .person ? .person : .assistant, text: message.text, at: message.at,
+                sources: (message.sources ?? []).filter { $0.url.scheme == "https" },
+                device: device.id == memory.device.id ? nil : device.name)
+        }
+    }
+
+    /// Si lo último se habló en otro dispositivo hace poco, sigue ese hilo: «¿y mañana?» también se entiende aquí.
+    private func continueFromOtherDevice() {
+        guard let last = messages.last, last.device != nil, last.at > contextDate, last.at.timeIntervalSinceNow > -30 * 60,
+              let index = messages.lastIndex(where: { $0.author == .person }) else { return }
+        contextDate = last.at
+        let command = CommandParser(now: messages[index].at).parse(messages[index].text)
+        lastCommand = command
+        if case .question(let question) = command, index + 1 < messages.count {
+            lastSearch = Exchange(question: question, answer: messages[index + 1].text)
+        }
     }
 
     // MARK: - Respuestas
@@ -342,7 +483,7 @@ final class Assistant {
                   let text = await chooseTime() else { return }
             // Mientras se guardaba ha podido empezar a hablar: entonces basta con dejarlo escrito.
             guard partialText.isEmpty, state == .idle || state == .listening else {
-                messages.append(Message(author: .assistant, text: text))
+                add(Message(author: .assistant, text: text))
                 return
             }
             work?.cancel()

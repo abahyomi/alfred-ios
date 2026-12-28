@@ -1,0 +1,70 @@
+{
+  "name": "alfred",
+  "productName": "Alfred",
+  "version": "1.0.0",
+  "description": "Alfred, asistente de voz",
+  "author": "Alfred",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "electron-builder --win --publish never",
+    "prueba": "node prueba.js"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.63.0"
+  },
+  "build": {
+    "appId": "com.alfred.asistente",
+    "productName": "Alfred",
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "files": [
+      "*.js",
+      "!preparar-modelos.js",
+      "!prueba.js",
+      "icono.png",
+      "core",
+      "ui",
+      "!test"
+    ],
+    "extraResources": [
+      {
+        "from": "modelos",
+        "to": "modelos"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icono.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Instalar-Alfred.exe",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "shortcutName": "Alfred"
+    },
+    "publish": null
+  }
+}
