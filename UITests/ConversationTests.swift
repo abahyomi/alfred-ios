@@ -43,6 +43,22 @@ final class ConversationTests: XCTestCase {
         capture("5-de-vuelta")
     }
 
+    /// Al elegir una voz se oye una muestra y queda guardada.
+    func testChoosesVoice() {
+        launch(hearing: "")
+        app.buttons["Elegir voz"].tap()
+        let voice = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paulina'")).firstMatch
+        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        voice.tap()
+        XCTAssertTrue(voice.isSelected)
+        capture("8-voces")
+        app.buttons["Listo"].tap()
+        waitForFace("En reposo")
+        app.buttons["Elegir voz"].tap()
+        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        XCTAssertTrue(voice.isSelected)
+    }
+
     /// Con el reconocimiento real, que en el simulador no oye nada: la app debe seguir abierta.
     func testMicrophoneKeepsAppAlive() {
         app.launch()

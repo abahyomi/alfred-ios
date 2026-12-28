@@ -7,8 +7,7 @@ struct ConversationView: View {
     private let readableWidth: CGFloat = 640
 
     @State private var draft = ""
-    @Environment(\.scenePhase) private var phase
-    @State private var hasNaturalVoice = true
+    @State private var isChoosingVoice = false
     @State private var visibleHeight: CGFloat = 0
     @FocusState private var isWriting: Bool
 
@@ -27,15 +26,19 @@ struct ConversationView: View {
                 conversation
             }
             .animation(.snappy, value: isWriting)
-            // Al volver de Ajustes puede haber una voz nueva.
-            .onChange(of: phase, initial: true) { hasNaturalVoice = Speaker.hasNaturalVoice }
+            .sheet(isPresented: $isChoosingVoice) { VoicePicker(assistant: assistant) }
             .safeAreaInset(edge: .bottom) { controls }
             .navigationTitle("Alfred")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button(assistant.listensForName ? "Dejar de esperar mi nombre" : "Esperar mi nombre",
-                       systemImage: assistant.listensForName ? "ear" : "ear.trianglebadge.exclamationmark") {
-                    assistant.listensForName.toggle()
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Elegir voz", systemImage: "person.wave.2") { isChoosingVoice = true }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(assistant.listensForName ? "Dejar de esperar mi nombre" : "Esperar mi nombre",
+                           systemImage: assistant.listensForName ? "ear" : "ear.trianglebadge.exclamationmark") {
+                        assistant.listensForName.toggle()
+                    }
                 }
             }
         }
@@ -81,23 +84,11 @@ struct ConversationView: View {
                 Button(suggestion) { assistant.send(suggestion) }
                     .buttonStyle(.bordered)
             }
-            if !hasNaturalVoice {
-                Text("Para que mi voz suene más natural, descarga una voz masculina en español en \(voiceSettings).")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
             Link("Clima: Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!)
                 .font(.footnote)
                 .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    /// Dónde se descargan las voces, que cambió de nombre en iOS 26.
-    private var voiceSettings: String {
-        if #available(iOS 26, *) { return "Ajustes > Accesibilidad > Lectura y voz > Voces" }
-        return "Ajustes > Accesibilidad > Contenido leído > Voces"
     }
 
     private var controls: some View {

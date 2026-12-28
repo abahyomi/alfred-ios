@@ -118,6 +118,16 @@ final class Assistant {
         }
     }
 
+    /// Cambia la voz y la deja oír.
+    func chooseVoice(_ identifier: String?) {
+        Speaker.chosenVoice = identifier
+        work?.cancel()
+        stopListening()
+        stopSpeaking()
+        state = .speaking
+        speaker.speak("Hola, soy Alfred. ¿Qué te parece mi voz?")
+    }
+
     // MARK: - Cambios de estado
 
     /// Vuelve al reposo y, si procede, a esperar el nombre.

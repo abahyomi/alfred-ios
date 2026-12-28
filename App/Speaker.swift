@@ -32,19 +32,23 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.stopSpeaking(at: .immediate)
     }
 
-    /// Hay una voz masculina natural descargada. iOS no deja que la app la descargue por su cuenta.
-    static var hasNaturalVoice: Bool {
-        guard let voice else { return false }
-        return voice.gender == .male && voice.quality != .default
+    // MARK: - Voces
+
+    private static let choiceKey = "voice"
+
+    /// La voz elegida por la persona, o nil para que Alfred use la mejor.
+    static var chosenVoice: String? {
+        get { UserDefaults.standard.string(forKey: choiceKey) }
+        set { UserDefaults.standard.set(newValue, forKey: choiceKey) }
     }
 
-    /// La voz masculina en español más natural que haya en el dispositivo.
-    private static var voice: AVSpeechSynthesisVoice? {
+    /// Las voces en español del dispositivo, primero las que mejor le van a Alfred.
+    static var voices: [AVSpeechSynthesisVoice] {
         let language = Locale.preferredLanguages.first { $0.hasPrefix("es") } ?? "es-ES"
         func score(_ voice: AVSpeechSynthesisVoice) -> Int {
             var score = 0
             if voice.gender == .male { score += 100 }
-            // Las voces Eloquence vienen instaladas, pero son las más robóticas.
+            // Las voces Eloquence son las más robóticas.
             if !voice.identifier.contains("eloquence") { score += 50 }
             score += voice.quality.rawValue * 10
             if voice.language == language { score += 5 }
@@ -52,7 +56,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         }
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix("es") }
-            .max { score($0) < score($1) }
+            .sorted { (score($0), $1.name) > (score($1), $0.name) }
+    }
+
+    private static var voice: AVSpeechSynthesisVoice? {
+        // La elegida puede haberse borrado en Ajustes.
+        chosenVoice.flatMap(AVSpeechSynthesisVoice.init(identifier:))
+            ?? voices.first
             ?? AVSpeechSynthesisVoice(language: "es-ES")
     }
 
