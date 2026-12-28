@@ -130,7 +130,7 @@ final class Assistant {
             await updateNotices()
             // Con Alfred en pantalla, lo que se diga en el ordenador aparece aquí al poco rato.
             while !Task.isCancelled, isSharing {
-                try? await Task.sleep(for: .seconds(isOnScreen ? 15 : 300))
+                try? await Task.sleep(for: .seconds(isOnScreen ? 15 : 60))
                 guard !Task.isCancelled else { return }
                 await updateNotices()
             }
