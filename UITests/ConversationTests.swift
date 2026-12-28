@@ -15,7 +15,7 @@ final class ConversationTests: XCTestCase {
         ask("¿Qué hora es?", expecting: "Son las|Es la")
         ask("Recuérdame llamar a Ana mañana a las cinco", expecting: "Te recordaré «Llamar a Ana» mañana a las 17:00")
         ask("¿Qué tareas tengo mañana?", expecting: "Llamar a Ana a las 17:00")
-        ask("Eventos importantes", expecting: "eventos? para|No tienes eventos|ninguno marcado")
+        ask("Eventos importantes", expecting: "eventos?( importantes?)? para|No tienes eventos|ninguno marcado")
         ask("¿Qué tiempo hace en Madrid?", expecting: "Ahora mismo en Madrid hay")
         capture("2-conversacion")
         if UIDevice.current.userInterfaceIdiom == .pad {
