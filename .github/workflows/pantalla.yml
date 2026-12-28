@@ -47,6 +47,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
-          zip -qrj capturas-${{ matrix.dispositivo }}.zip capturas
-          gh release view capturas >/dev/null 2>&1 || gh release create capturas --prerelease --target "$GITHUB_SHA" --title "Capturas de las pruebas" --notes "Pantallas de la última prueba en el simulador."
-          gh release upload capturas capturas-${{ matrix.dispositivo }}.zip --clobber
+          ./publicar.sh capturas capturas-${{ matrix.dispositivo }}

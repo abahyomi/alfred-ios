@@ -35,7 +35,7 @@ Nada, dentro de estos límites:
 
 Necesitas un iPhone con iOS 17 o un iPad con iPadOS 17, o posteriores, y su cable. En el iPad los pasos son los mismos.
 
-1. Descarga [Alfred.ipa](https://github.com/abahyomi/alfred-ios/releases/download/ultima/Alfred.ipa) con tu sesión de GitHub iniciada.
+1. Descarga [Alfred.ipa](https://github.com/abahyomi/alfred-ios/raw/descargas/Alfred.ipa) con tu sesión de GitHub iniciada.
 2. Instala iTunes e iCloud desde la web de Apple. Las versiones de Microsoft Store no sirven.
 3. Instala [Sideloadly](https://sideloadly.io/). No es de Apple. Según sus autores, tu contraseña solo se envía a Apple,
    pero puedes crear un Apple ID aparte para esto si lo prefieres.
