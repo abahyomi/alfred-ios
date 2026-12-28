@@ -47,6 +47,7 @@ final class Assistant {
     private let listener = SpeechListener()
     private let speaker = Speaker()
     private let agenda = AgendaStore()
+    private let notices = ReminderNotices()
     private let weather = WeatherService()
     private var work: Task<Void, Never>?
     private var isOnScreen = false
@@ -82,6 +83,7 @@ final class Assistant {
         if case .alfred(let voice) = Speaker.choice {
             Task.detached(priority: .utility) { await NeuralVoice.shared.prepare(voice: voice) }
         }
+        Task { notices.cancel(agenda.finished(among: await notices.pending())) }
         if !isAwaitingName { waitForName() }
     }
 
@@ -89,7 +91,9 @@ final class Assistant {
     func disappeared() {
         isOnScreen = false
         isInConversation = false
-        if let text = chooseTime() { messages.append(Message(author: .assistant, text: text)) }
+        if pendingReminder != nil {
+            Task { if let text = await chooseTime() { messages.append(Message(author: .assistant, text: text)) } }
+        }
         stopListening()
         speaker.stop()
         if state != .thinking { state = .idle }
@@ -239,17 +243,18 @@ final class Assistant {
                 if let when = CommandParser().reminderDate(in: question, day: pending.day) {
                     try agenda.reschedule(pending.identifier, due: when.date, hasTime: when.hasTime)
                     if !when.hasTime { pendingReminder = (pending.identifier, pending.title, when.date) }
-                    return Reply(text: builder.created(title: pending.title, due: when.date, hasTime: when.hasTime))
+                    let warning = when.hasTime ? await notify(pending.identifier, title: pending.title, at: when.date) : ""
+                    return Reply(text: builder.created(title: pending.title, due: when.date, hasTime: when.hasTime) + warning)
                 }
                 switch CommandParser.refusal(in: question) {
                 case .noNotice: return Reply(text: "Vale, lo dejo apuntado sin aviso.")
                 case .anyTime:
                     pendingReminder = pending
-                    return Reply(text: chooseTime() ?? "No he podido poner la hora.")
+                    return Reply(text: await chooseTime() ?? "No he podido poner la hora.")
                 case nil:
                     // Ha cambiado de tema: Alfred elige la hora y responde a lo nuevo.
                     pendingReminder = pending
-                    let notice = chooseTime().map { $0 + " " } ?? ""
+                    let notice = await chooseTime().map { $0 + " " } ?? ""
                     let next = await reply(to: question)
                     return Reply(text: notice + next.text, sources: next.sources, offersSearch: next.offersSearch)
                 }
@@ -293,7 +298,9 @@ final class Assistant {
                 }
                 let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
                 if !hasTime { pendingReminder = (identifier, title, due) }
-                text = builder.created(title: title, due: due, hasTime: hasTime)
+                var warning = ""
+                if hasTime, let due { warning = await notify(identifier, title: title, at: due) }
+                text = builder.created(title: title, due: due, hasTime: hasTime) + warning
             case .time: text = builder.currentTime()
             case .date: text = builder.currentDate()
             case .greeting: text = "¡Hola! ¿En qué te ayudo?"
@@ -329,15 +336,25 @@ final class Assistant {
         timeLimit = Task {
             try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled, partialText.isEmpty, state == .idle || state == .listening,
-                  let text = chooseTime() else { return }
+                  let text = await chooseTime() else { return }
+            // Mientras se guardaba ha podido empezar a hablar: entonces basta con dejarlo escrito.
+            guard partialText.isEmpty, state == .idle || state == .listening else {
+                messages.append(Message(author: .assistant, text: text))
+                return
+            }
             work?.cancel()
             answer(Reply(text: text))
         }
     }
 
+    /// Programa el aviso. Devuelve lo que hay que contar a la persona si iOS no lo permite.
+    private func notify(_ identifier: String, title: String, at date: Date) async -> String {
+        if await notices.schedule(identifier, title: title, at: date) { return "" }
+        return " Pero no puedo avisarte: activa mis notificaciones en Ajustes, Apps, Alfred."
+    }
+
     /// Pone una hora razonable al recordatorio que no la tiene.
-    private func chooseTime() -> String? {
-        timeLimit?.cancel()
+    private func chooseTime() async -> String? {
         guard let pending = pendingReminder else { return nil }
         pendingReminder = nil
         let due = CommandParser().sensibleTime(on: pending.day)
@@ -346,7 +363,8 @@ final class Assistant {
         } catch {
             return error.localizedDescription
         }
-        return ReplyBuilder().created(title: pending.title, due: due, hasTime: true)
+        let warning = await notify(pending.identifier, title: pending.title, at: due)
+        return ReplyBuilder().created(title: pending.title, due: due, hasTime: true) + warning
     }
 
     /// Si falla una parte (por ejemplo, sin conexión no hay clima), se cuenta el resto.

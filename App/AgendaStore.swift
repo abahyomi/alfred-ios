@@ -41,8 +41,8 @@ final class AgendaStore {
         }
     }
 
-    /// Crea el recordatorio y devuelve su identificador. A su hora avisa la app Recordatorios, también con el iPhone
-    /// bloqueado y en los demás dispositivos de la persona; un aviso propio de Alfred llegaría repetido.
+    /// Crea el recordatorio y devuelve su identificador. No lleva alarma: avisa Alfred (`ReminderNotices`), y con las dos
+    /// cosas el aviso podría llegar repetido.
     func createReminder(title: String, due: Date?, hasTime: Bool) async throws -> String {
         try await requestReminders()
         guard let list = store.defaultCalendarForNewReminders() else {
@@ -54,6 +54,12 @@ final class AgendaStore {
         if let due { schedule(reminder, due: due, hasTime: hasTime) }
         try store.save(reminder, commit: true)
         return reminder.calendarItemIdentifier
+    }
+
+    /// Los que ya no hace falta avisar porque se han completado o borrado en la app Recordatorios.
+    func finished(among identifiers: [String]) -> [String] {
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return [] }
+        return identifiers.filter { (store.calendarItem(withIdentifier: $0) as? EKReminder)?.isCompleted ?? true }
     }
 
     /// Pone fecha a un recordatorio ya creado.
@@ -68,7 +74,7 @@ final class AgendaStore {
     private func schedule(_ reminder: EKReminder, due: Date, hasTime: Bool) {
         let parts: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
         reminder.dueDateComponents = Calendar.current.dateComponents(parts, from: due)
-        reminder.alarms = hasTime ? [EKAlarm(absoluteDate: due)] : nil
+        reminder.alarms = nil
     }
 
     private func requestReminders() async throws {

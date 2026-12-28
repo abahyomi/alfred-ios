@@ -16,7 +16,8 @@ invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
 
 ## Recordatorios
 
-A su hora avisa la app Recordatorios de iOS, también con Alfred cerrado o el dispositivo bloqueado. Si no dices la hora:
+Se guardan en la app Recordatorios y a su hora te avisa Alfred con una notificación, también cerrado o con el dispositivo
+bloqueado. Avisa el dispositivo en el que lo pediste. La primera vez hay que aceptar las notificaciones. Si no dices la hora:
 
 - «Por la mañana» son las 9:00; «al mediodía», las 12:00; «por la tarde», las 17:00; «por la noche», las 21:00.
 - «En un ratito» o «enseguida» son 10 minutos; «en un rato», 30; «luego» o «más tarde», 2 horas.

@@ -13,7 +13,8 @@ final class ConversationTests: XCTestCase {
         launch(hearing: "")
         capture("1-reposo")
         ask("¿Qué hora es?", expecting: "Son las|Es la")
-        ask("Recuérdame llamar a Ana mañana a las cinco", expecting: "Te recordaré «Llamar a Ana» mañana a las 17:00")
+        ask("Recuérdame llamar a Ana mañana a las cinco",
+            expecting: "Te recordaré «Llamar a Ana» mañana a las 17:00", meanwhile: allowNotifications)
         ask("¿Qué tareas tengo mañana?", expecting: "Llamar a Ana a las 17:00")
         ask("Eventos importantes", expecting: "eventos?( importantes?)? para|No tienes eventos|ninguno marcado")
         // Sin clave de Exa responde Wikipedia, a veces resumida por Apple Intelligence.
@@ -54,14 +55,30 @@ final class ConversationTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
     }
 
-    /// Sin hora, Alfred la pregunta. El aviso lo da la app Recordatorios y en el simulador no aparece: se prueba en un dispositivo.
-    func testAsksReminderTime() {
+    /// Pregunta lo que falta en los recordatorios y, a su hora, el aviso llega con la app cerrada.
+    func testRemindersNotify() {
+        launch(hearing: "")
+        ask("En un minuto recuérdame ir a la cocina para ver cómo está el pollo",
+            expecting: "Te recordaré «Ir a la cocina", meanwhile: allowNotifications)
+        app.terminate()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let notice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Ir a la cocina'")).firstMatch
+        let arrived = notice.waitForExistence(timeout: 90)
+        capture("9-aviso")
+        XCTAssertTrue(arrived, "No llega el aviso del recordatorio")
+
         launch(hearing: "")
         ask("Oye, ¿me puedes recordar beber agua?", expecting: "¿Cuándo te aviso\\?")
         ask("en un rato", expecting: "Te recordaré «Beber agua» (hoy|mañana)")
         ask("recuérdame", expecting: "¿Qué quieres que te recuerde\\?")
         ask("llamar a Luis mañana por la tarde", expecting: "Te recordaré «Llamar a Luis» mañana a las 17:00")
         ask("vale, gracias", expecting: "De nada")
+    }
+
+    /// iOS solo pregunta la primera vez.
+    private func allowNotifications() {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
     }
 
     /// Al elegir una voz se oye una muestra y queda guardada.
@@ -125,12 +142,13 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(found, "La cara no llega a «\(mode)»")
     }
 
-    private func ask(_ question: String, expecting pattern: String) {
+    private func ask(_ question: String, expecting pattern: String, meanwhile action: () -> Void = {}) {
         let field = app.textFields["Escribe a Alfred"]
         app.buttons["Escribir"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "El teclado no se abre solo")
         field.typeText(question + "\n")
+        action()
         let reply = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*(\(pattern)).*")).firstMatch
         let found = reply.waitForExistence(timeout: 40)
         if !found { capture("fallo") }
