@@ -57,6 +57,9 @@ final class AnswerTests: XCTestCase {
             """
         let result = try JSONDecoder().decode(WikipediaSearch.self, from: Data(json.utf8)).result
         XCTAssertEqual(result?.text, "Miguel de Cervantes Saavedra fue un novelista.")
+        let first = "Cervantes " + String(repeating: "fue un gran autor ", count: 12) + "español."
+        XCTAssertEqual(WikipediaSearch.opening(of: "\(first) \(first)"), first)
+        XCTAssertEqual(WikipediaSearch.opening(of: "Es una isla. Está en España."), "Es una isla. Está en España.")
         XCTAssertNil(try JSONDecoder().decode(WikipediaSearch.self, from: Data(#"{"batchcomplete":true}"#.utf8)).result)
     }
 }

@@ -94,6 +94,21 @@ public struct WikipediaSearch: Decodable, Sendable {
         return (useful.isEmpty ? words : useful).map(\.raw).joined(separator: " ")
     }
 
+    /// Las primeras frases: escuchar un artículo entero cansa.
+    static func opening(of text: String) -> String {
+        var opening = ""
+        var sentence = ""
+        for word in text.split(separator: " ") {
+            sentence += sentence.isEmpty ? word : " \(word)"
+            // Un punto tras una o dos letras suele ser una abreviatura ("a. C.", "Dr.").
+            guard word.hasSuffix("."), word.count > 3 else { continue }
+            if !opening.isEmpty, opening.count + sentence.count > 320 { return opening }
+            opening += opening.isEmpty ? sentence : " \(sentence)"
+            sentence = ""
+        }
+        return opening.isEmpty ? sentence : opening
+    }
+
     public var result: (text: String, source: Source)? {
         guard let page = query?.pages.first, let extract = page.extract, !extract.isEmpty,
               let url = page.fullurl.flatMap(URL.init(string:)) else { return nil }
@@ -102,6 +117,6 @@ public struct WikipediaSearch: Decodable, Sendable {
             .replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\s*\[[^\]]*\]"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-        return (text, Source(title: "Wikipedia: \(page.title)", url: url))
+        return (Self.opening(of: text), Source(title: "Wikipedia: \(page.title)", url: url))
     }
 }
