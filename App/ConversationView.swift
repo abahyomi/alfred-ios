@@ -20,15 +20,18 @@ struct ConversationView: View {
     private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 12) {
+                VStack(spacing: 12) {
                     if assistant.messages.isEmpty { welcome }
                     ForEach(assistant.messages) { MessageRow(message: $0) }
                 }
                 .padding()
             }
+            // Mantiene a la vista lo último cuando se abre o se cierra el teclado.
+            .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: assistant.messages.count) {
-                withAnimation { proxy.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
+                guard let last = assistant.messages.last else { return }
+                withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
             }
         }
     }

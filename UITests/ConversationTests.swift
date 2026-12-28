@@ -22,8 +22,12 @@ final class ConversationTests: XCTestCase {
     /// El simulador puede no tener micrófono: basta con que la app responda y siga abierta.
     func testMicrophoneKeepsAppAlive() {
         app.buttons["Hablar"].tap()
-        sleep(9)
-        capture("3-microfono")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        sleep(3)
+        capture("3-escuchando")
+        sleep(6)
+        capture("4-tras-escuchar")
         XCTAssertEqual(app.state, .runningForeground)
         ask("¿Qué hora es?", expecting: "Son las|Es la")
     }
@@ -37,6 +41,11 @@ final class ConversationTests: XCTestCase {
         let found = reply.waitForExistence(timeout: 20)
         if !found { capture("fallo") }
         XCTAssertTrue(found, question)
+        sleep(1)
+        let visible = reply.frame.maxY <= app.staticTexts.matching(
+            NSPredicate(format: "label IN %@", ["Toca para interrumpir", "Toca el micrófono y habla"])).firstMatch.frame.minY
+        if !visible { capture("fallo") }
+        XCTAssertTrue(visible, "La respuesta a «\(question)» queda tapada")
     }
 
     private func capture(_ name: String) {
