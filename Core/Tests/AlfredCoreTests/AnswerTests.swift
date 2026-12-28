@@ -49,17 +49,38 @@ final class AnswerTests: XCTestCase {
         XCTAssertTrue(String(decoding: request.httpBody!, as: UTF8.self).contains("2026-12-28"))
     }
 
+    func testFollowUpQuestions() throws {
+        let previous = Exchange(question: "¿Quién es Rafa Nadal?", answer: "Un tenista español.")
+        func body(_ question: String) throws -> String {
+            String(decoding: try ExaAnswer.request(question: question, key: "k", after: previous).httpBody!, as: UTF8.self)
+        }
+        XCTAssertTrue(try body("¿Y cuántos años tiene?").contains("Antes he preguntado «¿Quién es Rafa Nadal?»"))
+        XCTAssertTrue(try body("¿Quién pintó Las Meninas?").contains("\"query\":\"¿Quién pintó Las Meninas?\""))
+        let url = WikipediaSearch.url(for: "¿Y cuántos años tiene?", after: previous).absoluteString
+        XCTAssertTrue(url.contains("gsrsearch=Rafa%20Nadal%20a%C3%B1os"), url)
+    }
+
     func testWikipedia() throws {
-        XCTAssertEqual(WikipediaSearch.topic(of: "¿Quién fue Miguel de Cervantes?"), "Miguel de Cervantes")
+        XCTAssertEqual(WikipediaSearch.topic(of: "¿Quién fue Miguel de Cervantes?"), "Miguel Cervantes")
         let json = """
-            {"query":{"pages":[{"title":"Miguel de Cervantes","fullurl":"https://es.wikipedia.org/wiki/Miguel_de_Cervantes",
-             "extract":"Miguel de Cervantes Saavedra (Alcalá de Henares, 1547) fue un novelista."}]}}
+            {"query":{"pages":[
+             {"index":2,"title":"España en el Mundial","fullurl":"https://es.wikipedia.org/wiki/B",
+              "extract":"La selección de España ganó la Copa Mundial de Fútbol de 2010 (en Sudáfrica). Fue su primer título."},
+             {"index":1,"title":"Mundial de 2010","fullurl":"https://es.wikipedia.org/wiki/A",
+              "extract":"La Copa Mundial de 2010 [1] fue la decimonovena edición. Se jugó en Sudáfrica."}]}}
             """
-        let result = try JSONDecoder().decode(WikipediaSearch.self, from: Data(json.utf8)).result
-        XCTAssertEqual(result?.text, "Miguel de Cervantes Saavedra fue un novelista.")
+        let search = try JSONDecoder().decode(WikipediaSearch.self, from: Data(json.utf8))
+        let winner = search.match(for: "¿Quién ganó el Mundial de 2010?")
+        XCTAssertEqual(winner?.text, "La selección de España ganó la Copa Mundial de Fútbol de 2010.")
+        XCTAssertEqual(winner?.source.title, "Wikipedia: España en el Mundial")
+        XCTAssertEqual(winner?.isAnswer, true)
+        XCTAssertEqual(search.match(for: "¿Qué es el Mundial de 2010?")?.text,
+                       "La Copa Mundial de 2010 fue la decimonovena edición. Se jugó en Sudáfrica.")
+        XCTAssertEqual(search.match(for: "¿Cuánto cuesta una entrada del Mundial?")?.isAnswer, false)
+        XCTAssertTrue(search.context.hasPrefix("Mundial de 2010: "))
         let first = "Cervantes " + String(repeating: "fue un gran autor ", count: 12) + "español."
         XCTAssertEqual(WikipediaSearch.opening(of: "\(first) \(first)"), first)
         XCTAssertEqual(WikipediaSearch.opening(of: "Es una isla. Está en España."), "Es una isla. Está en España.")
-        XCTAssertNil(try JSONDecoder().decode(WikipediaSearch.self, from: Data(#"{"batchcomplete":true}"#.utf8)).result)
+        XCTAssertNil(try JSONDecoder().decode(WikipediaSearch.self, from: Data(#"{"batchcomplete":true}"#.utf8)).match(for: "hola"))
     }
 }

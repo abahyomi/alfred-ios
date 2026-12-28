@@ -19,6 +19,7 @@ final class ConversationTests: XCTestCase {
         // Sin clave de Exa responde Wikipedia, a veces resumida por Apple Intelligence.
         ask("¿Quién fue Miguel de Cervantes?", expecting: "[Ee]scritor|[Nn]ovelista|Quijote|[Pp]oeta")
         capture("2-internet")
+        ask("¿Quién ganó el Mundial de 2010?", expecting: "España")
         ask("¿Qué tiempo hace en Madrid?", expecting: "Ahora mismo en Madrid hay")
         capture("2-conversacion")
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -29,21 +30,41 @@ final class ConversationTests: XCTestCase {
         }
     }
 
-    /// Oye su nombre, escucha la pregunta, responde y vuelve al reposo sin tocar nada.
-    func testWakesWithItsName() {
-        launch(hearing: "buenos días Alfred ¿qué día es hoy?")
+    /// Oye su nombre, responde, sigue escuchando sin que se le llame otra vez y para cuando se le pide.
+    func testKeepsConversationOpen() {
+        launch(hearing: "buenos días Alfred ¿qué día es hoy?|¿qué hora es?|deja de escuchar")
         waitForFace("En reposo")
         waitForFace("Escuchando")
         capture("3-escuchando")
         waitForFace("Hablando")
-        for frame in 1...4 {
+        for frame in 1...6 {
             capture("4-hablando-\(frame)")
-            usleep(150_000)
+            usleep(500_000)
         }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hoy es '")).firstMatch.exists)
+        XCTAssertTrue(reply(matching: "Hoy es .*").exists)
+        waitForFace("Escuchando")
+        XCTAssertTrue(reply(matching: "(Son las|Es la) .*").waitForExistence(timeout: 40))
+        XCTAssertTrue(reply(matching: "Vale. Si me necesitas, llámame.").waitForExistence(timeout: 40))
         waitForFace("En reposo")
         XCTAssertEqual(app.staticTexts["estado"].label, "Di «Alfred» o toca el micrófono")
         capture("5-de-vuelta")
+    }
+
+    private func reply(matching pattern: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
+    }
+
+    /// Sin hora, Alfred la pregunta; al llegar, iOS avisa aunque la app esté cerrada.
+    func testReminderNotifies() {
+        launch(hearing: "")
+        ask("Recuérdame beber agua", expecting: "¿Cuándo te aviso\\?")
+        ask("en un minuto", expecting: "Te recordaré «Beber agua» hoy")
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let notice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Beber agua'")).firstMatch
+        let arrived = notice.waitForExistence(timeout: 100)
+        capture("9-aviso")
+        XCTAssertTrue(arrived, "No llega el aviso del recordatorio")
     }
 
     /// Al elegir una voz se oye una muestra y queda guardada.
@@ -74,6 +95,8 @@ final class ConversationTests: XCTestCase {
         sleep(9)
         capture("7-tras-escuchar")
         XCTAssertEqual(app.state, .runningForeground)
+        app.buttons["Detener"].tap()
+        waitForFace("En reposo")
         ask("¿Qué hora es?", expecting: "Son las|Es la")
     }
 
@@ -90,7 +113,8 @@ final class ConversationTests: XCTestCase {
     }
 
     private func launch(hearing phrase: String) {
-        app.launchEnvironment["FRASE_SIMULADA"] = phrase
+        app.launchEnvironment["FRASES_SIMULADAS"] = phrase
+        app.launchEnvironment["SIN_MOVIMIENTO"] = "1"
         // Si la voz propia falla, la app se cierra en vez de recurrir a la del sistema.
         app.launchEnvironment["VOZ_ESTRICTA"] = "1"
         app.launch()

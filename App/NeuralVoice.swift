@@ -43,8 +43,10 @@ actor NeuralVoice {
         let model = sherpaOnnxOfflineTtsVitsModelConfig(
             model: files[0], tokens: files[1], noiseScale: 0.5, noiseScaleW: 0.65, lengthScale: 1.15)
         var config = sherpaOnnxOfflineTtsConfig(model: sherpaOnnxOfflineTtsModelConfig(vits: model, numThreads: 2))
-        piper = Self.load(&config)
-        return piper
+        let engine = SherpaOnnxOfflineTtsWrapper(config: &config)
+        guard engine.tts != nil else { return nil }
+        piper = engine
+        return engine
     }
 
     // MARK: - Supertonic
@@ -70,8 +72,10 @@ actor NeuralVoice {
             vocoder: files[3], ttsJson: files[4], unicodeIndexer: files[5], voiceStyle: files[6])
         var config = sherpaOnnxOfflineTtsConfig(
             model: sherpaOnnxOfflineTtsModelConfig(numThreads: 2, supertonic: model))
-        supertonic = Self.load(&config)
-        return supertonic
+        let engine = SherpaOnnxOfflineTtsWrapper(config: &config)
+        guard engine.tts != nil else { return nil }
+        supertonic = engine
+        return engine
     }
 
     // MARK: - Modelos
@@ -81,10 +85,5 @@ actor NeuralVoice {
         guard let folder = Bundle.main.url(forResource: "Voice", withExtension: nil) else { return nil }
         let paths = names.map { folder.appendingPathComponent($0).path }
         return paths.allSatisfy(FileManager.default.fileExists(atPath:)) ? paths : nil
-    }
-
-    private static func load(_ config: inout SherpaOnnxOfflineTtsConfig) -> SherpaOnnxOfflineTtsWrapper? {
-        let engine = SherpaOnnxOfflineTtsWrapper(config: &config)
-        return engine.tts == nil ? nil : engine
     }
 }

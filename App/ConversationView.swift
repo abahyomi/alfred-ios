@@ -40,7 +40,7 @@ struct ConversationView: View {
         VStack(spacing: 0) {
             face
                 // Con el teclado abierto, la conversación necesita el sitio.
-                .frame(height: isFieldFocused ? 84 : 200)
+                .frame(height: isFieldFocused ? 84 : 220)
                 .padding(.vertical, 8)
             conversation
             VStack(spacing: 12) {
@@ -122,7 +122,7 @@ struct ConversationView: View {
             CircleButton(
                 title: assistant.state == .idle ? "Hablar" : "Detener",
                 symbol: assistant.state == .idle ? "mic.fill" : "stop.fill",
-                color: assistant.state == .listening ? .red : .accentColor,
+                color: assistant.state == .speaking ? .red : .accentColor,
                 action: assistant.toggleMicrophone)
             CircleButton(title: "Escribir", symbol: "keyboard", color: .accentColor, action: startTyping)
         }
@@ -162,7 +162,9 @@ struct ConversationView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     if assistant.messages.isEmpty { welcome }
-                    ForEach(assistant.messages) { MessageRow(message: $0) }
+                    ForEach(assistant.messages) { message in
+                        MessageRow(message: message) { isShowingSettings = true }
+                    }
                 }
                 .padding()
             }
@@ -217,7 +219,8 @@ struct ConversationView: View {
         switch assistant.state {
         case .idle where assistant.isAwaitingName: "Di «Alfred» o toca el micrófono"
         case .idle: assistant.notice ?? "Toca el micrófono y habla"
-        case .listening: assistant.partialText.isEmpty ? "Te escucho…" : assistant.partialText
+        case .listening where assistant.partialText.isEmpty: "Te escucho… Di «para» cuando quieras terminar"
+        case .listening: assistant.partialText
         case .thinking: "Un momento…"
         case .speaking: "Toca para interrumpir"
         }
@@ -244,6 +247,7 @@ private struct CircleButton: View {
 
 private struct MessageRow: View {
     let message: Message
+    let openSettings: () -> Void
 
     var body: some View {
         let isPerson = message.author == .person
@@ -254,6 +258,10 @@ private struct MessageRow: View {
                 Link(destination: source.url) {
                     Label(source.title, systemImage: "link").font(.footnote)
                 }
+            }
+            if message.offersSearch {
+                Button("Activar la búsqueda en internet", systemImage: "globe", action: openSettings)
+                    .font(.footnote.bold())
             }
         }
         .padding(12)

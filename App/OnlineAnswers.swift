@@ -6,51 +6,79 @@ import Security
 struct Reply {
     let text: String
     var sources: [Source] = []
+    /// Si con la búsqueda en internet activada respondería mejor.
+    var offersSearch = false
 }
 
 /// Responde preguntas generales: con Exa si hay clave y, si no, con Wikipedia.
 enum OnlineAnswers {
-    static func answer(_ question: String) async throws -> Reply {
+    static func answer(_ question: String, after previous: Exchange?) async throws -> Reply {
         var warning = ""
-        if let key = ExaKey.saved {
-            switch try await askExa(question, key: key) {
+        let key = ExaKey.saved
+        if let key {
+            switch try await askExa(question, key: key, after: previous) {
             case .success(let reply): return reply
-            case .failure(let problem): warning = problem.text
+            case .failure(let problem): warning = problem.text + " "
             }
         }
-        let article = try await searchWikipedia(question)
-        if let text = await OpenQuestions.answer(question, context: article?.text) {
-            return Reply(text: warning + text, sources: article.map { [$0.source] } ?? [])
+
+        let search = try await searchWikipedia(question, after: previous)
+        let match = search?.match(for: question)
+        let sources = match.map { [$0.source] } ?? []
+        if let text = await OpenQuestions.answer(question, context: search?.context, after: previous) {
+            return Reply(text: warning + text, sources: sources, offersSearch: key == nil)
         }
-        if let article { return Reply(text: "\(warning)Según Wikipedia: \(article.text)", sources: [article.source]) }
-        let advice = ExaKey.saved == nil ? " Si activas la búsqueda en internet en los ajustes, podré responder a mucho más." : ""
-        return Reply(text: "\(warning)No he encontrado la respuesta.\(advice)")
+        let text = switch match {
+        case let match? where match.isAnswer: "Según Wikipedia: \(match.text)"
+        case let match?: "No he encontrado la respuesta exacta. Esto es lo más parecido en Wikipedia: \(match.text)"
+        case nil: "No he encontrado la respuesta."
+        }
+        return Reply(text: warning + text, sources: sources, offersSearch: key == nil)
+    }
+
+    /// Comprueba una clave con una pregunta de verdad. Devuelve el problema, si lo hay.
+    static func problem(withKey key: String) async -> String? {
+        do {
+            switch try await askExa("¿Cuál es la capital de España?", key: key, after: nil) {
+            case .success: return nil
+            case .failure(let problem): return problem.text
+            }
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     private struct Problem: Error { let text: String }
 
-    private static func askExa(_ question: String, key: String) async throws -> Result<Reply, Problem> {
-        let (data, status) = try await load(try ExaAnswer.request(question: question, key: key))
+    private static func askExa(_ question: String, key: String, after previous: Exchange?) async throws -> Result<Reply, Problem> {
+        let request = try ExaAnswer.request(question: question, key: key, after: previous)
+        var (data, status) = try await load(request)
+        if status == 429 || status >= 500 {
+            // Suele ser un pico de uso: un segundo intento basta casi siempre.
+            try await Task.sleep(for: .seconds(1.5))
+            (data, status) = try await load(request)
+        }
+        let problem: String
         switch status {
         case 200:
-            guard let answer = try? JSONDecoder().decode(ExaAnswer.self, from: data), !answer.spoken.isEmpty else {
-                return .failure(Problem(text: ""))
+            if let answer = try? JSONDecoder().decode(ExaAnswer.self, from: data), !answer.spoken.isEmpty {
+                return .success(Reply(text: answer.spoken, sources: answer.sources))
             }
-            return .success(Reply(text: answer.spoken, sources: answer.sources))
-        case 401, 403:
-            return .failure(Problem(text: "Exa no acepta tu clave; revísala en los ajustes. "))
-        case 402:
-            return .failure(Problem(text: "Se ha agotado el uso gratuito de Exa de este mes. "))
-        default:
-            return .failure(Problem(text: ""))
+            problem = "Exa no ha dado ninguna respuesta."
+        case 401: problem = "Exa no reconoce tu clave; revísala en los ajustes."
+        case 402: problem = "Se ha agotado el uso gratuito de Exa de este mes."
+        case 403: problem = "Exa no permite usar tu cuenta ahora mismo; entra en su web para ver el motivo."
+        case 429, 500...: problem = "La búsqueda en internet está saturada ahora mismo."
+        default: problem = "La búsqueda en internet ha fallado con el código \(status)."
         }
+        return .failure(Problem(text: problem))
     }
 
-    private static func searchWikipedia(_ question: String) async throws -> (text: String, source: Source)? {
-        var request = URLRequest(url: WikipediaSearch.url(for: question), timeoutInterval: 15)
+    private static func searchWikipedia(_ question: String, after previous: Exchange?) async throws -> WikipediaSearch? {
+        var request = URLRequest(url: WikipediaSearch.url(for: question, after: previous), timeoutInterval: 15)
         request.setValue("AlfredApp/1.0 (asistente personal de voz)", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await load(request)
-        return (try? JSONDecoder().decode(WikipediaSearch.self, from: data))?.result
+        return try? JSONDecoder().decode(WikipediaSearch.self, from: data)
     }
 
     private static func load(_ request: URLRequest) async throws -> (Data, Int) {

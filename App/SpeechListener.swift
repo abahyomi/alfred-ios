@@ -6,7 +6,12 @@ import Speech
 /// y termina sola tras un silencio.
 @MainActor
 final class SpeechListener {
-    enum Mode { case name, question }
+    enum Mode {
+        /// Atento solo al nombre.
+        case name
+        /// Recoge lo que se diga y espera lo que haga falta.
+        case conversation
+    }
 
     /// Se ha oído el nombre.
     var onName: () -> Void = {}
@@ -23,7 +28,7 @@ final class SpeechListener {
     private var silence: Task<Void, Never>?
     private var renewal: Task<Void, Never>?
 
-    private var mode = Mode.question
+    private var mode = Mode.conversation
     /// Ya se está recogiendo la pregunta.
     private var isAwake = false
     private var text = ""
@@ -61,11 +66,8 @@ final class SpeechListener {
             cancel()
             throw AssistantError("No he podido abrir el micrófono. Cierra otras apps que lo usen e inténtalo de nuevo.")
         }
+        isAwake = mode == .conversation
         listen()
-        if mode == .question {
-            isAwake = true
-            waitForSilence(seconds: 6)
-        }
         return true
     }
 
@@ -157,7 +159,8 @@ final class SpeechListener {
                 self?.received(heard, isDone: isDone, round: current, started: started)
             }
         }
-        if mode == .name, !isAwake { renew(after: 50) }
+        // Una ronda no puede durar más de un minuto.
+        if text.isEmpty { renew(after: 50) }
     }
 
     private func received(_ heard: String?, isDone: Bool, round: Int, started: Date) {
@@ -165,7 +168,7 @@ final class SpeechListener {
         if let heard, !heard.isEmpty { understood(heard) }
         guard isDone, round == self.round else { return }
 
-        if isAwake, !text.isEmpty || mode == .question {
+        if isAwake, !text.isEmpty {
             finish()
         } else {
             // Terminó sin nada útil: se sigue escuchando, con calma si falla una y otra vez.
@@ -181,16 +184,16 @@ final class SpeechListener {
             guard command != nil else { return }
             isAwake = true
             hasChanged = true
-            renewal?.cancel()
             onName()
         }
         // Tras una pausa el reconocimiento puede empezar de cero, ya sin el nombre.
         let newText = command ?? heard
         hasChanged = hasChanged || newText != text
         guard hasChanged else { return }
+        renewal?.cancel()
         text = newText
         onPartial(newText)
-        waitForSilence(seconds: newText.isEmpty ? 6 : 1.6)
+        waitForSilence(seconds: newText.isEmpty ? 3 : 1.6)
     }
 
     private func renew(after seconds: Double) {
@@ -244,13 +247,14 @@ final class SpeechListener {
     // MARK: - Pruebas
 
     #if DEBUG
-    private var simulatedPhrase = ProcessInfo.processInfo.environment["FRASE_SIMULADA"]
+    private var simulatedPhrases = ProcessInfo.processInfo.environment["FRASES_SIMULADAS"]?.components(separatedBy: "|")
 
-    /// El simulador no oye: las pruebas entregan la frase palabra a palabra, como haría el reconocimiento.
+    /// El simulador no oye: las pruebas entregan cada frase palabra a palabra, como haría el reconocimiento.
     private func startSimulation() -> Bool {
-        guard let phrase = simulatedPhrase else { return false }
-        simulatedPhrase = ""
-        isAwake = mode == .question
+        guard let phrases = simulatedPhrases else { return false }
+        let phrase = phrases.first ?? ""
+        simulatedPhrases = Array(phrases.dropFirst())
+        isAwake = mode == .conversation
         let current = round
         Task {
             var heard = ""

@@ -54,7 +54,9 @@ final class ReplyTests: XCTestCase {
     func testConfirmationsAndClock() {
         XCTAssertEqual(reply.created(title: "Llamar a Ana", due: Fixture.date(29, 13), hasTime: true),
                        "Hecho. Te recordaré «Llamar a Ana» mañana a las 13:00.")
-        XCTAssertEqual(reply.created(title: "Pan", due: nil, hasTime: false), "Hecho. He apuntado «Pan» sin fecha.")
+        XCTAssertEqual(reply.created(title: "Pan", due: nil, hasTime: false), "He apuntado «Pan». ¿Cuándo te aviso?")
+        XCTAssertEqual(reply.created(title: "Pan", due: Fixture.date(29), hasTime: false),
+                       "He apuntado «Pan» para mañana. ¿A qué hora te aviso?")
         XCTAssertEqual(reply.currentTime(), "Son las 10:30.")
         XCTAssertEqual(reply.currentDate(), "Hoy es lunes, 28 de diciembre de 2026.")
     }

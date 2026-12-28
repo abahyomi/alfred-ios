@@ -10,7 +10,8 @@ struct SettingsView: View {
     @State private var choice = Speaker.choice
     @State private var hasKey = ExaKey.saved != nil
     @State private var newKey = ""
-    @State private var keyError = false
+    @State private var keyStatus: String?
+    @State private var isChecking = false
 
     var body: some View {
         NavigationStack {
@@ -51,29 +52,41 @@ struct SettingsView: View {
                 Button("Quitar la clave", role: .destructive) {
                     _ = ExaKey.save("")
                     hasKey = false
+                    keyStatus = nil
                 }
             } else {
                 SecureField("Clave de Exa", text: $newKey)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onSubmit(saveKey)
-                Button("Guardar la clave", action: saveKey)
-                    .disabled(newKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button(isChecking ? "Comprobando la clave…" : "Guardar la clave", action: saveKey)
+                    .disabled(isChecking || newKey.trimmingCharacters(in: .whitespaces).isEmpty)
                 Link("Crear una clave gratuita", destination: URL(string: "https://dashboard.exa.ai/api-keys")!)
             }
         } header: {
             Text("Búsqueda en internet")
         } footer: {
-            Text(keyError
-                ? "No se ha podido guardar la clave. Inténtalo de nuevo."
-                : "Sin clave, Alfred responde con Wikipedia. Exa recibe tus preguntas generales, pero no tus tareas ni tu calendario.")
+            Text(keyStatus ?? "Sin clave, Alfred responde con Wikipedia. Exa recibe tus preguntas generales, pero no tus tareas ni tu calendario.")
         }
     }
 
+    /// Prueba la clave antes de guardarla: así un error se ve aquí y no en mitad de una conversación.
     private func saveKey() {
-        keyError = !ExaKey.save(newKey)
-        hasKey = ExaKey.saved != nil
-        if hasKey { newKey = "" }
+        let key = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, !isChecking else { return }
+        isChecking = true
+        Task {
+            defer { isChecking = false }
+            if let problem = await OnlineAnswers.problem(withKey: key) {
+                keyStatus = "No se ha guardado. \(problem)"
+            } else if ExaKey.save(key) {
+                hasKey = true
+                newKey = ""
+                keyStatus = "Funciona. Ya puedes preguntarle lo que quieras a Alfred."
+            } else {
+                keyStatus = "No se ha podido guardar la clave. Inténtalo de nuevo."
+            }
+        }
     }
 
     // MARK: - Voces

@@ -41,7 +41,9 @@ final class AgendaStore {
         }
     }
 
-    func createReminder(title: String, due: Date?, hasTime: Bool) async throws {
+    /// Crea el recordatorio y devuelve su identificador. A su hora avisa la app Recordatorios, también con el iPhone
+    /// bloqueado y en los demás dispositivos de la persona; un aviso propio de Alfred llegaría repetido.
+    func createReminder(title: String, due: Date?, hasTime: Bool) async throws -> String {
         try await requestReminders()
         guard let list = store.defaultCalendarForNewReminders() else {
             throw AssistantError("No encuentro ninguna lista en la app Recordatorios. Crea una e inténtalo de nuevo.")
@@ -49,13 +51,24 @@ final class AgendaStore {
         let reminder = EKReminder(eventStore: store)
         reminder.title = title
         reminder.calendar = list
-        if let due {
-            let parts: Set<Calendar.Component> = hasTime
-                ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
-            reminder.dueDateComponents = Calendar.current.dateComponents(parts, from: due)
-            if hasTime { reminder.addAlarm(EKAlarm(absoluteDate: due)) }
-        }
+        if let due { schedule(reminder, due: due, hasTime: hasTime) }
         try store.save(reminder, commit: true)
+        return reminder.calendarItemIdentifier
+    }
+
+    /// Pone fecha a un recordatorio ya creado.
+    func reschedule(_ identifier: String, due: Date, hasTime: Bool) throws {
+        guard let reminder = store.calendarItem(withIdentifier: identifier) as? EKReminder else {
+            throw AssistantError("Ya no encuentro ese recordatorio. Vuelve a pedírmelo, por favor.")
+        }
+        schedule(reminder, due: due, hasTime: hasTime)
+        try store.save(reminder, commit: true)
+    }
+
+    private func schedule(_ reminder: EKReminder, due: Date, hasTime: Bool) {
+        let parts: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+        reminder.dueDateComponents = Calendar.current.dateComponents(parts, from: due)
+        reminder.alarms = hasTime ? [EKAlarm(absoluteDate: due)] : nil
     }
 
     private func requestReminders() async throws {

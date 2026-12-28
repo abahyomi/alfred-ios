@@ -9,6 +9,8 @@ struct Message: Identifiable {
     let author: Author
     let text: String
     var sources: [Source] = []
+    /// Si conviene ofrecer la búsqueda en internet, que aún no está activada.
+    var offersSearch = false
 }
 
 /// Une la voz, la comprensión de la frase y los datos del iPhone.
@@ -48,7 +50,15 @@ final class Assistant {
     private let weather = WeatherService()
     private var work: Task<Void, Never>?
     private var isOnScreen = false
-    private var wasCalledByName = false
+    /// Desde que se le llama hasta que se le pide que pare, vuelve a escuchar tras cada respuesta.
+    private var isInConversation = false
+    /// El recordatorio al que le falta la hora.
+    private var pendingReminder: (identifier: String, title: String, day: Date?)?
+    private var timeLimit: Task<Void, Never>?
+    /// Para entender «¿y mañana?».
+    private var lastCommand: Command?
+    /// Lo último que se buscó en internet. Las tareas y los eventos no se guardan aquí porque no deben salir del dispositivo.
+    private var lastSearch: Exchange?
 
     private init() {
         listener.onName = { [weak self] in self?.called() }
@@ -57,7 +67,9 @@ final class Assistant {
         listener.onInterruption = { [weak self] canResume in self?.interrupted(canResume: canResume) }
         speaker.onMouth = { [weak self] shape in self?.mouth = shape }
         speaker.onFinish = { [weak self] in
-            if self?.state == .speaking { self?.rest() }
+            guard let self, state == .speaking else { return }
+            if isInConversation { keepListening() } else { rest() }
+            if pendingReminder != nil { waitForTime() }
         }
     }
 
@@ -74,6 +86,8 @@ final class Assistant {
     /// iOS no deja usar el micrófono con la app cerrada, así que se suelta todo.
     func disappeared() {
         isOnScreen = false
+        isInConversation = false
+        if let text = chooseTime() { messages.append(Message(author: .assistant, text: text)) }
         stopListening()
         speaker.stop()
         if state != .thinking { state = .idle }
@@ -82,28 +96,18 @@ final class Assistant {
     /// El botón del micrófono y la cara: empieza a escuchar o detiene lo que esté en marcha.
     func toggleMicrophone() {
         switch state {
-        case .listening where partialText.isEmpty: rest()
+        case .listening where partialText.isEmpty: endConversation()
         case .listening: listener.finish()
-        case .thinking: rest()
+        case .thinking: endConversation()
         case .idle, .speaking: listenNow()
         }
     }
 
-    /// Escucha una pregunta sin esperar el nombre.
+    /// Empieza una conversación sin esperar el nombre.
     func listenNow() {
-        work?.cancel()
-        stopListening()
         speaker.stop()
-        wasCalledByName = false
-        state = .listening
-        work = Task {
-            do {
-                _ = try await listener.start(.question)
-            } catch {
-                guard !Task.isCancelled else { return }
-                answer(Reply(text: error.localizedDescription))
-            }
-        }
+        isInConversation = true
+        keepListening()
     }
 
     func send(_ text: String) {
@@ -133,6 +137,26 @@ final class Assistant {
 
     // MARK: - Cambios de estado
 
+    private func keepListening() {
+        work?.cancel()
+        stopListening()
+        state = .listening
+        work = Task {
+            do {
+                _ = try await listener.start(.conversation)
+            } catch {
+                guard !Task.isCancelled else { return }
+                isInConversation = false
+                answer(Reply(text: error.localizedDescription))
+            }
+        }
+    }
+
+    private func endConversation() {
+        isInConversation = false
+        rest()
+    }
+
     /// Vuelve al reposo y, si procede, a esperar el nombre.
     private func rest() {
         work?.cancel()
@@ -159,26 +183,19 @@ final class Assistant {
 
     private func called() {
         isAwaitingName = false
-        wasCalledByName = true
+        isInConversation = true
         partialText = ""
         state = .listening
     }
 
     private func heard(_ text: String) {
         guard state == .listening else { return }
-        if !text.isEmpty {
-            send(text)
-        } else if wasCalledByName {
-            // Quizá solo se mencionó el nombre: mejor volver al reposo sin decir nada.
-            rest()
-        } else {
-            answer(Reply(text: "No te he oído. Toca el micrófono y vuelve a intentarlo."))
-        }
+        if text.isEmpty { keepListening() } else { send(text) }
     }
 
     private func answer(_ reply: Reply) {
         stopListening()
-        messages.append(Message(author: .assistant, text: reply.text, sources: reply.sources))
+        messages.append(Message(author: .assistant, text: reply.text, sources: reply.sources, offersSearch: reply.offersSearch))
         guard isOnScreen else {
             state = .idle
             return
@@ -195,7 +212,8 @@ final class Assistant {
             state = .idle
         }
         if state == .listening { state = .idle }
-        if canResume { waitForName() }
+        guard canResume, state == .idle else { return }
+        if isInConversation, isOnScreen { keepListening() } else { waitForName() }
     }
 
     private func stopListening() {
@@ -209,8 +227,30 @@ final class Assistant {
     private func reply(to question: String) async -> Reply {
         let builder = ReplyBuilder()
         do {
+            if let pending = pendingReminder {
+                pendingReminder = nil
+                if let when = CommandParser().reminderDate(in: question, day: pending.day) {
+                    try agenda.reschedule(pending.identifier, due: when.date, hasTime: when.hasTime)
+                    if !when.hasTime { pendingReminder = (pending.identifier, pending.title, when.date) }
+                    return Reply(text: builder.created(title: pending.title, due: when.date, hasTime: when.hasTime))
+                }
+                switch CommandParser.refusal(in: question) {
+                case .noNotice: return Reply(text: "Vale, lo dejo apuntado sin aviso.")
+                case .anyTime:
+                    pendingReminder = pending
+                    return Reply(text: chooseTime() ?? "No he podido poner la hora.")
+                case nil:
+                    // Ha cambiado de tema: Alfred elige la hora y responde a lo nuevo.
+                    pendingReminder = pending
+                    let notice = chooseTime().map { $0 + " " } ?? ""
+                    let next = await reply(to: question)
+                    return Reply(text: notice + next.text, sources: next.sources, offersSearch: next.offersSearch)
+                }
+            }
             let text: String
-            switch CommandParser().parse(question) {
+            let command = CommandParser().parse(question, after: lastCommand)
+            lastCommand = command
+            switch command {
             case .tasks(let period):
                 text = builder.tasks(try await agenda.tasks(), period: period)
             case .events(let period, let importantOnly):
@@ -224,19 +264,52 @@ final class Assistant {
                 guard !title.isEmpty else {
                     return Reply(text: "¿Qué quieres que te recuerde? Dímelo en una sola frase, como «recuérdame comprar pan mañana».")
                 }
-                try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
+                let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
+                if !hasTime { pendingReminder = (identifier, title, due) }
                 text = builder.created(title: title, due: due, hasTime: hasTime)
             case .time: text = builder.currentTime()
             case .date: text = builder.currentDate()
             case .greeting: text = "¡Hola! ¿En qué te ayudo?"
             case .help: text = ReplyBuilder.help
+            case .thanks: text = "De nada. ¿Algo más?"
+            case .stop:
+                isInConversation = false
+                text = "Vale. Si me necesitas, llámame."
             case .question(let question):
-                return try await OnlineAnswers.answer(question)
+                let reply = try await OnlineAnswers.answer(question, after: lastSearch)
+                lastSearch = Exchange(question: question, answer: reply.text)
+                return reply
             }
             return Reply(text: text)
         } catch {
             return Reply(text: error.localizedDescription)
         }
+    }
+
+    /// Si la persona no contesta a qué hora quiere el aviso, Alfred la elige y se lo dice.
+    private func waitForTime() {
+        timeLimit?.cancel()
+        timeLimit = Task {
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, partialText.isEmpty, state == .idle || state == .listening,
+                  let text = chooseTime() else { return }
+            work?.cancel()
+            answer(Reply(text: text))
+        }
+    }
+
+    /// Pone una hora razonable al recordatorio que no la tiene.
+    private func chooseTime() -> String? {
+        timeLimit?.cancel()
+        guard let pending = pendingReminder else { return nil }
+        pendingReminder = nil
+        let due = CommandParser().sensibleTime(on: pending.day)
+        do {
+            try agenda.reschedule(pending.identifier, due: due, hasTime: true)
+        } catch {
+            return error.localizedDescription
+        }
+        return ReplyBuilder().created(title: pending.title, due: due, hasTime: true)
     }
 
     /// Si falla una parte (por ejemplo, sin conexión no hay clima), se cuenta el resto.

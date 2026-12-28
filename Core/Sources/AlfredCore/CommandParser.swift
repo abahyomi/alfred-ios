@@ -10,15 +10,60 @@ public struct CommandParser {
         self.calendar = calendar
     }
 
+    /// Entiende también lo que se apoya en la petición anterior: tras preguntar por el clima, «¿y mañana?» o «¿y en Madrid?».
+    public func parse(_ text: String, after previous: Command?) -> Command {
+        let command = parse(text)
+        guard case .question = command, let previous else { return command }
+        var words = Self.words(in: text)
+        guard words.first?.key == "y" else { return command }
+        words.removeFirst()
+        let period = self.period(in: words.map(\.key))
+        let city = self.city(in: words)
+        let linking: Set = ["para", "el", "la", "en", "por", "que", "pasado", "manana", "hoy", "semana", "esta", "toda", "tarde", "noche"]
+        let cityWords = Set(Self.words(in: city ?? "").map(\.key))
+        guard period != nil || city != nil, words.allSatisfy({
+            linking.contains($0.key) || Self.weekdays[$0.key] != nil || cityWords.contains($0.key)
+        }) else { return command }
+
+        switch previous {
+        case .weather(let oldPeriod, let oldCity): return .weather(period ?? oldPeriod, city: city ?? oldCity)
+        case .tasks where city == nil: return .tasks(period ?? .today)
+        case .events(_, let importantOnly) where city == nil: return .events(period ?? .today, importantOnly: importantOnly)
+        case .summary where city == nil: return .summary(period ?? .today)
+        default: return command
+        }
+    }
+
+    private static let farewells: Set = [
+        "para", "para ya", "para de escuchar", "deja de escuchar", "deja de escucharme", "ya no escuches", "no escuches mas",
+        "adios", "hasta luego", "hasta manana", "hasta pronto", "chao", "eso es todo", "eso es todo por hoy", "nada mas",
+        "no nada mas", "ya esta", "callate", "silencio", "basta", "basta ya", "stop", "termina", "descansa", "apagate",
+        "desconectate", "duermete", "no gracias", "nada",
+    ]
+
+    /// "Vale, para, Alfred" o "gracias, eso es todo": solo cuenta si no se dice nada más.
+    private static func isFarewell(_ keys: [String]) -> Bool {
+        let courtesies: Set = ["vale", "bueno", "ok", "ya", "gracias", "muchas", "alfred", "alfredo"]
+        var keys = keys[...]
+        while keys.count > 1, let last = keys.last, ["alfred", "alfredo"].contains(last) { keys.removeLast() }
+        if keys.suffix(2) == ["por", "favor"] { keys.removeLast(2) }
+        while !keys.isEmpty {
+            if farewells.contains(keys.joined(separator: " ")) { return true }
+            guard courtesies.contains(keys.removeFirst()) else { return false }
+        }
+        return false
+    }
+
     public func parse(_ text: String) -> Command {
         var words = Self.words(in: text)
         // "Oye Alfred, ..." o "Hola Alfred, ...": el saludo no forma parte de la petición.
-        let hadGreeting = words.first.map { ["hola", "buenas", "buenos"].contains($0.key) } ?? false
         let fillers: Set = ["hola", "oye", "alfred", "alfredo", "buenas", "buenos", "dias", "tardes", "noches", "por", "favor"]
         while let first = words.first, fillers.contains(first.key),
               // El "por" de "por favor" sobra; el de "por qué", no.
               !(first.key == "por" && words.dropFirst().first?.key != "favor") { words.removeFirst() }
-        if words.isEmpty { return hadGreeting ? .greeting : .question(text) }
+        if words.isEmpty { return .greeting }
+        if Self.isFarewell(words.map(\.key)) { return .stop }
+        if [["gracias"], ["muchas", "gracias"], ["gracias", "alfred"]].contains(words.map(\.key)) { return .thanks }
 
         if let search = parseSearch(words) { return search }
         if let reminder = parseReminder(words) { return reminder }
@@ -196,6 +241,40 @@ public struct CommandParser {
                                due: when.date, hasTime: when.hasTime)
     }
 
+    /// La respuesta a "¿a qué hora te aviso?": "a las cinco", "mañana a las 9", "en diez minutos" o solo "mañana".
+    /// `day` es el día ya elegido. Devuelve nil si la frase habla de otra cosa.
+    public func reminderDate(in text: String, day: Date?) -> (date: Date, hasTime: Bool)? {
+        var words = Self.words(in: text)
+        let courtesies: Set = ["alfred", "pues", "vale", "si", "mejor", "ponlo", "avisame", "recuerdamelo", "sobre", "para"]
+        words.removeAll { courtesies.contains($0.key) }
+        func insert(_ texts: [String], at index: Int) { words.insert(contentsOf: texts.map { Word(raw: $0, key: $0) }, at: index) }
+        if let first = words.first?.key {
+            // "Las cinco" o "5 y media".
+            if first == "las" || words.map(\.key).starts(with: ["la", "una"]) { insert(["a"], at: 0) }
+            else if Self.number(String(first.prefix { $0 != ":" })) != nil { insert(["a", "las"], at: 0) }
+        }
+        let offset = day.flatMap {
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: $0)).day
+        }
+        let count = words.count
+        let when = extractDate(from: &words, defaultDay: offset)
+        guard let date = when.date, words.count < count, words.isEmpty else { return nil }
+        return (date, when.hasTime)
+    }
+
+    /// Lo que se contesta a "¿a qué hora te aviso?" sin dar una hora.
+    public enum TimeRefusal: Sendable { case anyTime, noNotice }
+
+    public static func refusal(in text: String) -> TimeRefusal? {
+        let answer = words(in: text).map(\.key).filter { $0 != "alfred" && $0 != "gracias" }.joined(separator: " ")
+        if ["no", "sin aviso", "no hace falta", "no me avises", "nunca"].contains(answer) { return .noNotice }
+        let any = [
+            "da igual", "me da igual", "cualquiera", "a cualquier hora", "cualquier hora", "cuando quieras", "cuando sea",
+            "la que quieras", "a la que quieras", "elige tu", "tu eliges", "decide tu", "no se", "no lo se", "ponla tu", "tu mismo",
+        ]
+        return any.contains(answer) ? .anyTime : nil
+    }
+
     private static let numbers = [
         "una": 1, "un": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
         "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "quince": 15, "veinte": 20,
@@ -205,11 +284,21 @@ public struct CommandParser {
     private static func number(_ key: String) -> Int? { Int(key) ?? numbers[key] }
 
     /// Saca la fecha y la hora de la frase y deja en `words` solo el título.
-    private func extractDate(from words: inout [Word]) -> (date: Date?, hasTime: Bool) {
+    private func extractDate(from words: inout [Word], defaultDay: Int? = nil) -> (date: Date?, hasTime: Bool) {
         if let date = extractDelay(from: &words) { return (date, true) }
 
-        let time = extractTime(from: &words)
-        var day: Int?
+        var time = extractTime(from: &words)
+        let part = extractDayPart(from: &words)
+        if let part {
+            if let spoken = time {
+                // "Esta tarde a las 5"
+                if spoken.isAmbiguous, part.hour >= 12, spoken.hour < 12 { time?.hour += 12 }
+                time?.isAmbiguous = false
+            } else {
+                time = SpokenTime(hour: part.hour, minute: 0, isAmbiguous: false)
+            }
+        }
+        var day = defaultDay
         var index = 0
         while index < words.count {
             let keys = words.map(\.key)
@@ -254,6 +343,8 @@ public struct CommandParser {
             else if (day ?? 0) == 0, at(hour, on: base) <= now, hour < 12 { hour += 12 }
         }
         var date = at(hour, on: base)
+        // "Esta tarde", dicho cuando ya son las seis.
+        if let part, part.isToday || day == 0, day ?? 0 == 0, date <= now { return (soon(minutes: 30), true) }
         if day == nil, date <= now {
             // Hoy ya ha pasado: mañana, y de 8 a 11 otra vez por la mañana.
             if time.isAmbiguous, time.hour >= 8 { hour = time.hour }
@@ -262,9 +353,61 @@ public struct CommandParser {
         return (date, true)
     }
 
-    /// "en 10 minutos", "dentro de una hora", "en media hora"
+    /// La hora que Alfred elige si la persona no dice ninguna: las 9, las 17 o las 21, la primera que quede a más de una hora.
+    public func sensibleTime(on day: Date?) -> Date {
+        let first = max(day.map(calendar.startOfDay) ?? now, calendar.startOfDay(for: now))
+        let times = (0...1).flatMap { offset in
+            Self.dayPartHours.map { hour in
+                let date = calendar.date(byAdding: .day, value: offset, to: first)!
+                return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: date)!
+            }
+        }
+        return times.first { $0 > now.addingTimeInterval(3600) }!
+    }
+
+    private static let dayPartHours = [9, 17, 21]
+
+    private func soon(minutes: Int) -> Date { now.addingTimeInterval(Double(minutes) * 60) }
+
+    /// "por la mañana" (9:00), "esta tarde" (17:00), "por la noche" (21:00), "al mediodía" (12:00)
+    private func extractDayPart(from words: inout [Word]) -> (hour: Int, isToday: Bool)? {
+        let hours = ["manana": Self.dayPartHours[0], "tarde": Self.dayPartHours[1], "noche": Self.dayPartHours[2]]
+        let keys = words.map(\.key)
+        for index in keys.indices.dropFirst() {
+            if keys[index] == "mediodia", ["al", "a"].contains(keys[index - 1]) {
+                words.removeSubrange((index - 1)...index)
+                return (12, false)
+            }
+            guard let hour = hours[keys[index]] else { continue }
+            if keys[index - 1] == "esta" {
+                words.removeSubrange((index - 1)...index)
+                return (hour, true)
+            }
+            if index >= 2, keys[index - 1] == "la", ["por", "en"].contains(keys[index - 2]) {
+                words.removeSubrange((index - 2)...index)
+                return (hour, false)
+            }
+        }
+        return nil
+    }
+
+    /// Expresiones sin hora exacta y los minutos que se esperan.
+    private static let vagueDelays: [(phrase: [String], minutes: Int)] = [
+        (["dentro", "de", "un", "ratito"], 10), (["dentro", "de", "un", "rato"], 30), (["en", "un", "ratito"], 10),
+        (["en", "un", "rato"], 30), (["en", "seguida"], 10), (["enseguida"], 10), (["mas", "tarde"], 120), (["luego"], 120),
+    ]
+
+    /// "en 10 minutos", "dentro de una hora", "en media hora", "en un rato"
     private func extractDelay(from words: inout [Word]) -> Date? {
         let keys = words.map(\.key)
+        for delay in Self.vagueDelays {
+            let size = delay.phrase.count
+            // Solo al principio o al final: en "luego" de en medio puede ir parte del recado.
+            for start in [0, keys.count - size] where start >= 0 && keys.count >= size && Array(keys[start..<(start + size)]) == delay.phrase {
+                words.removeSubrange(start..<(start + size))
+                return soon(minutes: delay.minutes)
+            }
+        }
         for unit in keys.indices where ["minuto", "minutos", "hora", "horas"].contains(keys[unit]) {
             guard unit >= 2 else { continue }
             let isHour = keys[unit].hasPrefix("hora")

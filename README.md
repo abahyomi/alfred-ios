@@ -8,16 +8,26 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Qué eventos importantes hay esta semana?» | App Calendario, con las cuentas que ya tengas en ella |
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
-| «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio, con aviso |
+| «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
 invitados o duran todo el día. Si no hay ninguno, te los cuenta todos.
 
+## Recordatorios
+
+A su hora avisa la app Recordatorios de iOS, también con Alfred cerrado o el dispositivo bloqueado. Si no dices la hora:
+
+- «Por la mañana» son las 9:00; «al mediodía», las 12:00; «por la tarde», las 17:00; «por la noche», las 21:00.
+- «En un ratito» o «enseguida» son 10 minutos; «en un rato», 30; «luego» o «más tarde», 2 horas.
+- Sin ninguna pista, te la pregunta. Si no contestas en 20 segundos o te da igual, elige la primera de las 9:00, las 17:00 o
+  las 21:00 que quede a más de una hora, y te lo dice.
+
 ## Cómo se activa
 
-- **Con la app abierta:** di «Alfred, ¿qué tareas tengo hoy?». Deja de escuchar cuando terminas la frase, responde y
-  vuelve a esperar su nombre. Mientras espera, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
+- **Con la app abierta:** di «Alfred, ¿qué tareas tengo hoy?». Responde y sigue escuchando, para que puedas
+  continuar sin repetir su nombre. Termina cuando le dices «para», «deja de escuchar» o «adiós», o al tocar el botón. Mientras habla
+  no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
 - **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
 

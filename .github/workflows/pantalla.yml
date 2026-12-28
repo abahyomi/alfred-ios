@@ -34,7 +34,8 @@ jobs:
           xcrun simctl bootstatus "$id"
       - name: Instalar y dar permisos
         run: |
-          xcodebuild build-for-testing -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          set -o pipefail
+          xcodebuild build-for-testing -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee salida.txt
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Alfred.app
           for permiso in calendar reminders microphone; do
             xcrun simctl privacy "$SIM" grant "$permiso" com.alfred.asistente

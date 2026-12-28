@@ -108,11 +108,11 @@ public struct ReplyBuilder {
     }
 
     public func created(title: String, due: Date?, hasTime: Bool) -> String {
-        guard let due else { return "Hecho. He apuntado «\(title)» sin fecha." }
+        guard let due else { return "He apuntado «\(title)». ¿Cuándo te aviso?" }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
                                            to: calendar.startOfDay(for: due)).day ?? 0
-        let clock = hasTime ? " \(time(due))" : ""
-        return "Hecho. Te recordaré «\(title)» \(name(.day(days)))\(clock)."
+        guard hasTime else { return "He apuntado «\(title)» para \(name(.day(days))). ¿A qué hora te aviso?" }
+        return "Hecho. Te recordaré «\(title)» \(name(.day(days))) \(time(due))."
     }
 
     public func currentTime() -> String {
