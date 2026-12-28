@@ -33,7 +33,7 @@ final class ConversationTests: XCTestCase {
 
     /// Oye su nombre, responde, sigue escuchando sin que se le llame otra vez y para cuando se le pide.
     func testKeepsConversationOpen() {
-        launch(hearing: "buenas tardes ¿qué día es hoy?|¿qué hora es?|chao")
+        launch(hearing: "pues eso es todo y muy buenas tardes ¿qué día es hoy?|¿qué hora es?|chao")
         waitForFace("En reposo")
         waitForFace("Escuchando")
         capture("3-escuchando")
