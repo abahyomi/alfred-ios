@@ -16,8 +16,7 @@ final class ReminderNotices: NSObject, UNUserNotificationCenterDelegate {
     func schedule(_ identifier: String, title: String, at date: Date) async -> Bool {
         guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = "Me pediste que te lo recordara."
+        content.body = title
         content.sound = .default
         content.userInfo = [Self.dateKey: date.timeIntervalSince1970]
         // El sistema rechaza un intervalo de cero o negativo.
