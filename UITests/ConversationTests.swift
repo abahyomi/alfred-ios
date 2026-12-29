@@ -162,9 +162,14 @@ final class ConversationTests: XCTestCase {
         capture("14-botones")
         XCTAssertTrue(isOffered, "El aviso no enseña los botones")
         later.tap()
-        sleep(8)
+        let tapped = Date()
+        // iOS tiene que despertar a Alfred: si se abre antes de que acabe, se queda sin posponer.
+        sleep(25)
         launch(hearing: "")
-        ask("Borra el recordatorio de sacar la pizza", expecting: "¿Borro el recordatorio «Sacar la pizza», (hoy|mañana) a las")
+        let time = DateFormatter()
+        time.dateFormat = "HH:mm"
+        let times = [0, 60, 120].map { time.string(from: tapped + 3600 + $0) }.joined(separator: "|")
+        ask("Borra el recordatorio de sacar la pizza", expecting: "¿Borro el recordatorio «Sacar la pizza», (hoy|mañana) a las (\(times))")
         ask("sí", expecting: "He borrado")
     }
 
@@ -178,7 +183,8 @@ final class ConversationTests: XCTestCase {
         if allow.waitForExistence(timeout: 8) { allow.tap() }
         waitForFace("En reposo")
         XCUIDevice.shared.press(.home)
-        sleep(100)
+        // Alfred también tiene que fabricar las frases que oye: en un simulador lento tarda más que en decirlas.
+        sleep(170)
         capture("10-segundo-plano")
         // Con el micrófono abierto, el simulador puede decir que sigue delante aunque se vea la pantalla de inicio.
         XCTAssertTrue([.runningBackground, .runningForeground].contains(app.state), "iOS ha suspendido Alfred")
