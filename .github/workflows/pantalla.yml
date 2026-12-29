@@ -7,6 +7,9 @@ on:
       maquina:
         description: macos-26 o, si no hay libres, macos-15
         default: macos-26
+      dispositivos:
+        description: Qué simuladores
+        default: '["iPhone", "iPad"]'
   push:
     branches: [pruebas-pantalla]
 
@@ -22,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dispositivo: [iPhone, iPad]
+        dispositivo: ${{ fromJSON(inputs.dispositivos || '["iPhone", "iPad"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

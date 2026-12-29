@@ -11,6 +11,9 @@ on:
         description: Dejar el .ipa en la rama descargas
         type: boolean
         default: true
+      maquina:
+        description: macos-26 o, si no hay libres, macos-15
+        default: macos-26
 
 permissions:
   contents: read
@@ -27,7 +30,10 @@ jobs:
   app:
     # macOS gasta la cuota gratuita diez veces más rápido que Linux: solo se usa si pasan las pruebas.
     needs: pruebas
-    runs-on: macos-26
+    runs-on: ${{ inputs.maquina || 'macos-26' }}
+    env:
+      # La de macos-15 trae también versiones antiguas de Xcode.
+      DEVELOPER_DIR: ${{ inputs.maquina == 'macos-15' && '/Applications/Xcode_26.3.app' || '/Applications/Xcode.app' }}
     timeout-minutes: 20
     permissions:
       contents: write
