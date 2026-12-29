@@ -3,6 +3,10 @@ name: Probar en el simulador
 # Gasta minutos de Mac, así que solo se lanza a mano o al subir a la rama de pruebas.
 on:
   workflow_dispatch:
+    inputs:
+      maquina:
+        description: macos-26 o, si no hay libres, macos-15
+        default: macos-26
   push:
     branches: [pruebas-pantalla]
 
@@ -11,7 +15,10 @@ permissions:
 
 jobs:
   simulador:
-    runs-on: macos-26
+    runs-on: ${{ inputs.maquina || 'macos-26' }}
+    env:
+      # La de macos-15 trae también versiones antiguas de Xcode.
+      DEVELOPER_DIR: ${{ inputs.maquina == 'macos-15' && '/Applications/Xcode_26.3.app' || '/Applications/Xcode.app' }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +35,7 @@ jobs:
       - run: xcodegen generate
       - name: Preparar el simulador
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.dispositivo }}"))][-1].udid')
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("${{ matrix.dispositivo }}"))][-1].udid')
           echo "SIM=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id"
