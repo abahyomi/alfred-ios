@@ -167,12 +167,38 @@ public struct CommandParser {
             && Set(keys).isDisjoint(with: ["me", "mi", "mis", "tengo", "debo", "estoy", "hoy", "manana"])
     }
 
+    private static let vocabulary: Set = [
+        "que", "cual", "cuales", "cuantos", "cuantas", "como", "tengo", "tenemos", "hay", "mi", "mis", "me", "dime", "leeme", "ensename", "dame", "ver", "son",
+        "el", "la", "los", "las", "lo", "de", "del", "al", "para", "por", "en", "a", "y", "un", "una", "algun", "alguna", "algo", "todo", "todas", "todos",
+        "hoy", "manana", "pasado", "semana", "dia", "tarde", "noche", "esta", "este", "proximo", "ahora", "favor", "alfred", "oye", "hola",
+        "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes", "evento", "eventos", "cita", "citas", "reunion", "reuniones",
+        "calendario", "importante", "importantes", "agenda", "resumen", "planes", "hacer", "lista", "libre", "estoy",
+        "clima", "tiempo", "hace", "hara", "va", "llover", "llueve", "llovera", "lluvia", "frio", "calor", "sol", "viento", "temperatura", "grados", "paraguas",
+    ]
+
+    /// Si las reglas no dejan duda de lo que se pide. Si la dejan, conviene que decida el modelo del dispositivo, si lo hay:
+    /// "tengo médico mañana a las once" no pregunta por la agenda.
+    public func isCertain(_ command: Command, for text: String) -> Bool {
+        switch command {
+        case .question: return Self.isClearQuestion(text)
+        case .edit(let query, _): return query.isSure || query.isLast
+        case .createReminder(let title, _, _): return title.isEmpty || ReminderPhrases.asks(Self.words(in: text))
+        case .tasks, .events, .summary, .weather:
+            let words = Self.words(in: text)
+            let city = Set(Self.words(in: self.city(in: words) ?? "").map(\.key))
+            return words.allSatisfy { Self.vocabulary.contains($0.key) || Self.weekdays[$0.key] != nil || city.contains($0.key) }
+        default: return true
+        }
+    }
+
     /// Si a la frase le falta el final: acaba en "que" o "para", o pide un recordatorio sin decir de qué.
     public static func seemsUnfinished(_ text: String) -> Bool {
         let keys = words(in: text).map(\.key)
         guard keys.count > 1 || keys.first != "para", let last = keys.last else { return false }
         let links: Set = ["que", "de", "del", "para", "a", "al", "el", "la", "las", "los", "un", "una", "y", "en", "con", "por", "mi", "su", "o"]
         if links.contains(last) { return true }
+        // "Cuando diga modo trabajo...": falta qué hacer.
+        if case .order(_, "") = Lessons().request(in: text) { return true }
         if case .createReminder(let title, _, _) = CommandParser().parse(text) { return title.isEmpty }
         return false
     }

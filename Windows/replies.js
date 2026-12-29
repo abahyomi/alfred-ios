@@ -8,6 +8,8 @@ const { interval, addDays } = require('./core/dates');
 const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
 const { CANNOT_WRITE, tellChats } = require('./core/mail');
 const { AssistantError } = require('./online');
+const { Teacher } = require('./teacher');
+const lessons = require('./core/lessons');
 
 const FRESH_MINUTES = 30;
 /** Un «sí» dicho mucho después no puede borrar nada. */
@@ -35,10 +37,11 @@ class Replies {
     this.ringing = null;
     /** Lo último que se creó o se cambió, para entender «bórralo». */
     this.lastItem = null;
+    this.teacher = new Teacher({ shared, now });
   }
 
   /** Alfred ha preguntado algo: hasta un «vale» es una respuesta. */
-  get isWaiting() { return Boolean(this.pendingReminder || this.current); }
+  get isWaiting() { return Boolean(this.pendingReminder || this.current || this.teacher.current); }
 
   get current() { return this.asked && this.now() - this.asked.at < QUESTION_MINUTES * 6e4 ? this.asked : null; }
 
@@ -104,6 +107,23 @@ class Replies {
       if (text) return { text };
     }
 
+    const taught = this.teacher.answer(question, parser);
+    if (taught) return { text: taught };
+    if (!this.unfinishedRequest) {
+      // Lo último es la propia frase.
+      const before = this.shared.memory.messages.filter(({ author }) => author === 'person').at(-2)?.text;
+      const meant = before && lessons.correctionIn(question);
+      if (meant) {
+        const next = await this.answer(meant);
+        const offer = !this.isWaiting && !this.unfinishedRequest && !this.pendingWeather && this.teacher.offer(before, meant, parser);
+        return offer ? { ...next, text: `${next.text} ${offer}` } : next;
+      }
+      const text = this.teacher.reply(question, before, parser);
+      if (text) return { text };
+      const steps = this.teacher.steps(question);
+      if (steps) return this.run(steps, parser, builder);
+    }
+
     let command = parser.parseAfter(question, this.lastCommand);
     if (command.type === 'change') {
       const text = this.change(command, parser, builder);
@@ -128,8 +148,37 @@ class Replies {
         command = parser.parse(question);
       }
     }
-    this.lastCommand = command;
+    if (command.type === 'question') {
+      const { answers, related } = lessons.factsFor(question, this.teacher.known);
+      if (answers.length) return { text: lessons.tell(answers) };
+      if (related.length) return { text: lessons.tellRelated(related) };
+      if (lessons.isAboutPerson(question)) return { text: lessons.UNKNOWN_FACT };
+    }
+    return this.carryOut(command, question, builder);
+  }
 
+  /** Hace una detrás de otra las cosas de una orden aprendida. Si una falla, sigue con las demás. */
+  async run(steps, parser, builder) {
+    const replies = [];
+    for (const [index, [type, text]] of steps.entries()) {
+      if (type === 'say') replies.push({ text: /[.!?]$/.test(text) ? text : `${text}.` });
+      else if (type !== 'ask') replies.push({ text: `No sé hacer «${text}».` });
+      else {
+        replies.push(await this.carryOut(parser.parse(text), text, builder).catch((error) => {
+          if (error instanceof AssistantError) return { text: error.message };
+          throw error;
+        }));
+        // Lo siguiente no puede ser la respuesta a lo que acaba de preguntar.
+        const chosen = index < steps.length - 1 && this.chooseTime();
+        if (chosen) replies.push({ text: chosen });
+      }
+      if (this.current || this.unfinishedRequest || this.pendingWeather) break;
+    }
+    return { text: replies.map(({ text }) => text).join(' '), sources: replies.flatMap(({ sources }) => sources ?? []), offersSearch: replies.some((each) => each.offersSearch) };
+  }
+
+  async carryOut(command, question, builder) {
+    this.lastCommand = command;
     switch (command.type) {
       case 'tasks': return { text: this.agendaNote(builder.tasks(this.tasks(), command.period)) };
       case 'events': return { text: this.agendaNote(this.events(builder, command.period, command.importantOnly)) };

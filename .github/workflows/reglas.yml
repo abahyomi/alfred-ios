@@ -3,7 +3,7 @@ name: Probar las reglas
 on:
   push:
     branches: ["claude/**"]
-    paths: ["Core/**", "Windows/test/phrases.json", ".github/workflows/reglas.yml"]
+    paths: ["Core/**", "Windows/test/*.json", ".github/workflows/reglas.yml"]
   workflow_dispatch:
 
 permissions:

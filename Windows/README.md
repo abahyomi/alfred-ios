@@ -15,6 +15,7 @@ La misma cara, voz y forma de entender que en iPhone y iPad, con la memoria comp
 - **Ctrl + Mayús + Espacio** le habla desde cualquier programa.
 - Oye y habla sin internet, con [Zipformer de Kroko](https://github.com/k2-fsa/sherpa-onnx) y davefx de Piper.
 - Crea, cambia y borra recordatorios, eventos y alarmas de viva voz. Antes de borrar pregunta siempre.
+- Aprende los datos y las órdenes que se le enseñan de viva voz («aprende que…», «cuando diga…, …»), y los comparte con los demás.
 - Los avisos llevan botones («Hecho», «En 10 minutos», «En 1 hora») y una casilla para escribir otra hora.
 - Las alarmas suenan aquí si el ordenador está encendido y sin suspender. Se apagan con el botón, tocando la cara o con «Alfred, para».
 - Avisa de los recordatorios con hora mientras está en marcha. Se abre solo al encender el ordenador; se quita en los ajustes.

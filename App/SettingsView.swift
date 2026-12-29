@@ -20,6 +20,14 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 background
+                Section {
+                    NavigationLink { LessonsView(assistant: assistant) } label: {
+                        LabeledContent("Lo que he aprendido", value: assistant.lessons.count.formatted())
+                    }
+                    LabeledContent("Inteligencia de Apple", value: Interpreter.problem == nil ? "Activa" : "No disponible")
+                } footer: {
+                    Text(Interpreter.problem ?? "Alfred la usa para entenderte por el sentido. Es gratis y no saca nada del dispositivo.")
+                }
                 sharing
                 internet
                 MailSettings()

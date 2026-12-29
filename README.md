@@ -43,9 +43,22 @@ Si no dices la hora:
 
 ## Cómo te entiende
 
-Reconoce muchas formas de pedir lo mismo («¿me puedes recordar…?», «avísame…», «que no se me olvide…»). Si no reconoce la
-frase y el dispositivo tiene Apple Intelligence (iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26),
-la interpreta ese modelo, que es gratuito y no envía nada fuera.
+Las frases evidentes («¿qué tareas tengo hoy?») se resuelven con reglas, al momento. Con las demás, si el dispositivo tiene Apple Intelligence
+(iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26), decide ese modelo por el sentido, lo que se acaba de hablar y lo
+que le has enseñado: «¿con quién he quedado?», «al final no voy al dentista». También aconseja con tu agenda, tus tareas
+y el tiempo («¿me da tiempo a ir al gimnasio antes de la reunión?»), charla y escribe textos. Es gratuito y no envía nada fuera. Hay que tener activado
+**Ajustes > Apple Intelligence y Siri**. Sin él, se usan solo las reglas.
+
+Si se equivoca, corrígele: «no, me refiero a mis citas». Lo hace y pregunta si lo recuerda para la próxima vez.
+
+## Qué puede aprender
+
+- **Datos:** «aprende que mi madre se llama Ana», y después «¿cómo se llama mi madre?». Un dato nuevo sobre lo mismo sustituye al anterior.
+- **Órdenes:** «cuando diga modo trabajo, dime mis eventos y el tiempo». Solo pueden juntar cosas que Alfred ya sabe hacer, y ninguna que
+  borre, cambie o envíe algo. «Cuando diga eso, …» sirve para lo que acabas de decir y no entendió.
+- **Repasarlo y olvidarlo:** «¿qué has aprendido?», «olvida lo de mi madre», o en **Ajustes > Lo que he aprendido**.
+
+Se guarda en el dispositivo y, con la memoria compartida, sin cifrar en tu iCloud Drive: no le enseñes contraseñas.
 
 ## Cómo se activa
 

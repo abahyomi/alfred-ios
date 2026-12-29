@@ -41,7 +41,7 @@ class Online {
       }
       const { json } = await this.load(web.wikipediaURL(question, previous), { headers: { 'Api-User-Agent': 'AlfredApp/1.0 (asistente personal de voz)' } });
       const match = web.wikipediaMatch(json, question);
-      const text = !match ? 'No he encontrado la respuesta.'
+      const text = !match ? 'No he encontrado la respuesta. Si la sabes, enséñamela: di «aprende que…».'
         : match.isAnswer ? `Según Wikipedia: ${match.text}`
           : `No he encontrado la respuesta exacta. Esto es lo más parecido en Wikipedia: ${match.text}`;
       return { text: warning + text, sources: match ? [match.source] : [], offersSearch: !key };

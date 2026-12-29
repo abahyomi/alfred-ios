@@ -6,6 +6,7 @@ const { startOfDay, addDays, at, daysBetween } = require('./dates');
 const { errand, simplify } = require('./reminder-phrases');
 const { mailQuery, asksForChats, asksToWrite } = require('./mail');
 const { parseOrder } = require('./orders');
+const { lessonRequest } = require('./lessons');
 
 const list = (text) => new Set(text.trim().split(/\s+/));
 const lines = (...items) => new Set(items);
@@ -187,7 +188,10 @@ class CommandParser {
     const keys = keysOf(split(text));
     if (!keys.length || (keys.length === 1 && keys[0] === 'para')) return false;
     if (list('que de del para a al el la las los un una y en con por mi su o').has(keys.at(-1))) return true;
-    const command = new CommandParser().parse(text);
+    const parser = new CommandParser();
+    // "Cuando diga modo trabajo...": falta qué hacer.
+    if (lessonRequest(parser, text)?.action === '') return true;
+    const command = parser.parse(text);
     return command.type === 'createReminder' && !command.title;
   }
 

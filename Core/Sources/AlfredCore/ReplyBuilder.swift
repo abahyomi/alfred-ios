@@ -125,7 +125,8 @@ public struct ReplyBuilder {
     public static let help = """
         Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
         hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», \
-        «pasa la reunión al viernes» o «pon una alarma a las siete».
+        «pasa la reunión al viernes» o «pon una alarma a las siete». También aprendo: di «aprende que mi madre se llama Ana» o \
+        «cuando diga modo trabajo, dime mis eventos y el tiempo».
         """
 
     // MARK: - Lo que se crea, se cambia o se borra
@@ -206,6 +207,12 @@ public struct ReplyBuilder {
     public func whichOne(_ items: [Item]) -> String {
         let more = items.count > 4 ? " Y \(items.count - 4) más." : ""
         return "He encontrado varios: \(items.prefix(4).map(short).joined(separator: "; ")).\(more) ¿Cuál?"
+    }
+
+    /// La respuesta a "¿a qué hora era lo del médico?".
+    public func found(_ items: [Item]) -> String {
+        let more = items.count > 4 ? " Y \(items.count - 4) más." : ""
+        return "Tienes \(items.prefix(4).map(full).joined(separator: "; ")).\(more)"
     }
 
     public func deleted(_ items: [Item]) -> String {

@@ -10,6 +10,9 @@ on:
       dispositivos:
         description: Qué simuladores
         default: '["iPhone", "iPad"]'
+      prueba:
+        description: Solo una prueba, por ejemplo testLearns
+        default: ""
   push:
     branches: [pruebas-pantalla]
 
@@ -53,7 +56,7 @@ jobs:
       - name: Probar
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt
+          xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build ${{ inputs.prueba && format('-only-testing:AlfredUITests/ConversationTests/{0}', inputs.prueba) || '' }} -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt
       - name: Mostrar fallos
         if: failure()
         run: grep -hE "error:|Fatal|crash" salida.txt | sort -u | head -8 | sed 's/^/::error::/' || true
