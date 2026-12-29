@@ -29,6 +29,8 @@ final class OwnMind: NSObject {
 
     /// En la pantalla: en segundo plano iOS no deja usar la tarjeta gráfica y cierra las apps que ocupan mucha memoria.
     private var isOnScreen = false
+    @ObservationIgnored private var isPreparing = false
+    private static let longestWait = 12.0
     @ObservationIgnored private let engine = MindEngine()
     /// Sigue descargando con Alfred cerrado o el teléfono bloqueado.
     @ObservationIgnored private lazy var session: URLSession = {
@@ -121,13 +123,20 @@ final class OwnMind: NSObject {
     /// Abre el modelo y lee las instrucciones por adelantado, que es lo que más tarda.
     func prepare() {
         guard state == .ready, isOnScreen, let request = Self.understanding("hola", context: "", facts: "") else { return }
-        Task { await engine.prepare(Self.file, fixed: request.fixed) }
+        isPreparing = true
+        Task {
+            await engine.prepare(Self.file, fixed: request.fixed)
+            isPreparing = false
+        }
     }
 
     var isReady: Bool { state == .ready && isOnScreen }
 
     func respond(to request: MindRequest) async -> String? {
-        guard isReady else { return nil }
+        // Recién abierto, le falta leer las instrucciones. Si tarda, es mejor entender con las reglas que hacer esperar.
+        let limit = Date(timeIntervalSinceNow: Self.longestWait)
+        while isReady, isPreparing, Date() < limit, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        guard isReady, !isPreparing else { return nil }
         return await engine.respond(to: request, with: Self.file)
     }
 
@@ -177,7 +186,11 @@ private actor MindEngine {
     /// Lo que ya ha leído para entender (0) y para conversar (1), que no hay que volver a leer.
     private var read: [[llama_token]] = [[], []]
     private static let batchSize = 512
+    #if targetEnvironment(simulator)
+    private static let slowest = 90.0
+    #else
     private static let slowest = 25.0
+    #endif
 
     private func open(_ file: URL) -> Bool {
         if context != nil { return true }
@@ -191,6 +204,8 @@ private actor MindEngine {
         var settings = llama_context_default_params()
         #if targetEnvironment(simulator)
         modelSettings.n_gpu_layers = 0
+        settings.n_threads = Int32(ProcessInfo.processInfo.activeProcessorCount)
+        settings.n_threads_batch = settings.n_threads
         settings.offload_kqv = false
         settings.op_offload = false
         #else
@@ -220,8 +235,23 @@ private actor MindEngine {
     }
 
     func prepare(_ file: URL, fixed: String) {
-        guard open(file), read[0].isEmpty else { return }
-        if !advance(0, to: tokens(fixed), until: .distantFuture) { forget(0) }
+        guard open(file), read[0].isEmpty, let context else { return }
+        let wanted = tokens(fixed)
+        let saved = file.deletingLastPathComponent().appending(path: "leido").path
+        var found = [llama_token](repeating: 0, count: wanted.count)
+        var count = 0
+        // Lo que leyó otro día se guarda, para no tener que leerlo cada vez que se abre Alfred.
+        if FileManager.default.fileExists(atPath: saved),
+           llama_state_seq_load_file(context, saved, 0, &found, found.count, &count) > 0, Array(found.prefix(count)) == wanted {
+            read[0] = wanted
+            return
+        }
+        forget(0)
+        guard advance(0, to: wanted, until: .distantFuture) else { return forget(0) }
+        // Con otro nombre hasta que esté entero, por si iOS cierra Alfred a medias.
+        guard llama_state_seq_save_file(context, saved + "-nuevo", 0, wanted, wanted.count) > 0 else { return }
+        try? FileManager.default.removeItem(atPath: saved)
+        try? FileManager.default.moveItem(atPath: saved + "-nuevo", toPath: saved)
     }
 
     func respond(to request: MindRequest, with file: URL) -> String? {

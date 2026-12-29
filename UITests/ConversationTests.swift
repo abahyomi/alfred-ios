@@ -219,17 +219,21 @@ final class ConversationTests: XCTestCase {
         capture("16-inteligencia")
         XCTAssertTrue(isReady)
         app.buttons["Listo"].tap()
-        sleep(60)
+        // Sin tarjeta gráfica tarda minutos en leer las instrucciones; al volver a abrirse, ya las tiene leídas.
+        sleep(300)
+        app.terminate()
+        launch(hearing: "")
+        sleep(15)
         understand()
     }
 
     private func understand() {
-        ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", meanwhile: allowNotifications)
-        ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña")
-        ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}")
+        ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", within: 120, meanwhile: allowNotifications)
+        ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña .*17:00", within: 120)
+        ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}", within: 120)
         capture("16-charla")
-        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: "[^?]{40,}")
-        sleep(30)
+        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: ".*gimnasio.*", within: 120)
+        sleep(5)
         capture("16-entiende")
     }
 
@@ -301,7 +305,7 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(found, "La cara no llega a «\(mode)»")
     }
 
-    private func ask(_ question: String, expecting pattern: String, meanwhile action: () -> Void = {}) {
+    private func ask(_ question: String, expecting pattern: String, within seconds: TimeInterval = 40, meanwhile action: () -> Void = {}) {
         let field = app.textFields["Escribe a Alfred"]
         app.buttons["Escribir"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -309,7 +313,7 @@ final class ConversationTests: XCTestCase {
         field.typeText(question + "\n")
         action()
         let reply = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*(\(pattern)).*")).firstMatch
-        let found = reply.waitForExistence(timeout: 40)
+        let found = reply.waitForExistence(timeout: seconds)
         if !found { capture("fallo") }
         XCTAssertTrue(found, question)
         sleep(1)
