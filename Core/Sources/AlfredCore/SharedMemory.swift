@@ -45,14 +45,17 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         public var due: Date?
         public var hasTime: Bool
         public var isDone: Bool
+        /// Se ha pedido borrarlo, no solo darlo por hecho. Falta en las versiones antiguas.
+        public var isDeleted: Bool?
         public var changedAt: Date
 
-        public init(id: String, title: String, due: Date?, hasTime: Bool, isDone: Bool, changedAt: Date) {
+        public init(id: String, title: String, due: Date?, hasTime: Bool, isDone: Bool, isDeleted: Bool? = nil, changedAt: Date) {
             self.id = id
             self.title = title
             self.due = due
             self.hasTime = hasTime
             self.isDone = isDone
+            self.isDeleted = isDeleted
             self.changedAt = changedAt
         }
 
@@ -67,16 +70,73 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         }
     }
 
+    /// Un evento nuevo, o un cambio en algo que nació en Calendario o Recordatorios, pedido en un ordenador. Dice cómo tiene que quedar.
+    public struct Change: Codable, Equatable, Sendable {
+        public enum Kind: String, Codable, Sendable { case task, event }
+
+        public let id: String
+        public let kind: Kind
+        public var title: String
+        public var isDeleted: Bool
+        public var changedAt: Date
+        /// Solo en las tareas.
+        public var due: Date?
+        public var hasTime: Bool?
+        public var isDone: Bool?
+        /// Solo en los eventos.
+        public var start: Date?
+        public var end: Date?
+        public var isAllDay: Bool?
+    }
+
+    /// Una alarma. Suena en el dispositivo en el que se pidió; las de un ordenador, también en el iPhone.
+    public struct Alarm: Codable, Equatable, Sendable {
+        public let id: String
+        public var title: String
+        /// Si se repite, de aquí solo vale la hora.
+        public var at: Date
+        /// Del 1, el lunes, al 7. Vacío, suena una sola vez.
+        public var days: [Int]
+        /// El identificador del dispositivo en el que se pidió.
+        public let device: String
+        public var isOn: Bool
+        public var changedAt: Date
+
+        public init(id: String, title: String, at: Date, days: [Int], device: String, isOn: Bool = true, changedAt: Date) {
+            self.id = id
+            self.title = title
+            self.at = at
+            self.days = days
+            self.device = device
+            self.isOn = isOn
+            self.changedAt = changedAt
+        }
+
+        /// Cuándo suena después de `now`, o nil si ya no suena más.
+        public func next(after now: Date, calendar: Calendar = .current) -> Date? {
+            guard isOn else { return nil }
+            if days.isEmpty { return at > now ? at : nil }
+            let time = calendar.dateComponents([.hour, .minute], from: at)
+            return days.compactMap { day in
+                // En Calendar, el domingo es el 1.
+                calendar.nextDate(after: now, matching: DateComponents(hour: time.hour, minute: time.minute, weekday: day % 7 + 1), matchingPolicy: .nextTime)
+            }.min()
+        }
+    }
+
     /// Lo que el iPhone o el iPad ven en Calendario y Recordatorios, para que lo sepan los ordenadores.
     public struct Agenda: Codable, Equatable, Sendable {
         public struct Event: Codable, Equatable, Sendable {
+            /// Lo elige el iPhone o el iPad, y vuelve tal cual en `Change.id`. Falta en las versiones antiguas.
+            public let id: String?
             public let title: String
             public let start: Date
             public let end: Date
             public let isAllDay: Bool
             public let isImportant: Bool
 
-            public init(title: String, start: Date, end: Date, isAllDay: Bool, isImportant: Bool) {
+            public init(id: String? = nil, title: String, start: Date, end: Date, isAllDay: Bool, isImportant: Bool) {
+                self.id = id
                 self.title = title
                 self.start = start
                 self.end = end
@@ -116,6 +176,9 @@ public struct SharedDocument: Codable, Equatable, Sendable {
     public private(set) var clearedAt: Date?
     public private(set) var messages: [Message] = []
     public private(set) var reminders: [Reminder] = []
+    /// Vacío quiere decir que este dispositivo sabe aplicar cambios y no ha visto ninguno. En el de una versión antigua falta.
+    public private(set) var changes: [Change]? = []
+    public private(set) var alarms: [Alarm]? = []
     public private(set) var agenda: Agenda?
 
     public init(device: Device) { self.device = device }
@@ -129,6 +192,9 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         guard let document = try? decoder.decode(SharedDocument.self, from: data),
               document.format == Self.currentFormat, !document.device.id.isEmpty else { return nil }
         self = document
+        // El documento guardado por una versión antigua.
+        changes = changes ?? []
+        alarms = alarms ?? []
     }
 
     public var data: Data {
@@ -156,6 +222,24 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         let kept = new.filter { !$0.isDone || $0.changedAt > now.addingTimeInterval(-60 * 86400) }.sorted { $0.id < $1.id }
         guard kept != reminders else { return }
         reminders = kept
+        updatedAt = now
+    }
+
+    /// Los cambios que este dispositivo ya ha visto: es el acuse para los ordenadores.
+    public mutating func setChanges(_ new: [Change], now: Date = Date()) {
+        let kept = new.filter { $0.changedAt > now.addingTimeInterval(-60 * 86400) }.sorted { $0.id < $1.id }
+        guard kept != changes else { return }
+        changes = kept
+        updatedAt = now
+    }
+
+    /// Pone, cambia o apaga una alarma, también si es de otro dispositivo.
+    public mutating func setAlarm(_ alarm: Alarm, now: Date = Date()) {
+        var alarm = alarm
+        let all = alarms ?? []
+        // Las fechas se escriben sin milésimas: dos cambios seguidos tienen que quedar en orden.
+        alarm.changedAt = max(now, all.first { $0.id == alarm.id }?.changedAt.addingTimeInterval(1) ?? now)
+        alarms = (all.filter { $0.id != alarm.id && ($0.isOn || $0.changedAt > now.addingTimeInterval(-60 * 86400)) } + [alarm]).sorted { $0.id < $1.id }
         updatedAt = now
     }
 
@@ -193,13 +277,43 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         }
         return latest.values.sorted { $0.id < $1.id }
     }
+
+    /// De cada alarma vale el cambio más reciente. Incluye las apagadas.
+    public static func alarms(_ documents: [SharedDocument]) -> [Alarm] {
+        var latest: [String: Alarm] = [:]
+        for alarm in documents.sorted(by: { $0.device.id < $1.device.id }).flatMap({ $0.alarms ?? [] }) {
+            if let known = latest[alarm.id], known.changedAt >= alarm.changedAt { continue }
+            latest[alarm.id] = alarm
+        }
+        return latest.values.sorted { $0.id < $1.id }
+    }
+}
+
+/// Qué hacer en Calendario y Recordatorios con lo que se ha cambiado en los ordenadores.
+public struct ChangePlan: Equatable, Sendable {
+    /// Los que hay que aplicar aquí. Si no hay nada con ese `id` y es un evento sin borrar, hay que crearlo con `Ref: <id>` en las notas.
+    public private(set) var apply: [SharedDocument.Change] = []
+    /// Lo que hay que guardar con `setChanges` después de aplicarlos.
+    public private(set) var known: [SharedDocument.Change] = []
+
+    public init(own: SharedDocument, others: [SharedDocument]) {
+        var latest: [String: SharedDocument.Change] = [:]
+        for change in (others + [own]).sorted(by: { $0.device.id < $1.device.id }).flatMap({ $0.changes ?? [] }) {
+            if let known = latest[change.id], known.changedAt >= change.changedAt { continue }
+            latest[change.id] = change
+        }
+        known = latest.values.sorted { $0.id < $1.id }
+        // Lo que ya ha visto este dispositivo o el otro de Apple no se repite: lo trae iCloud.
+        let seen = ([own] + others).filter(\.device.isApple).flatMap { $0.changes ?? [] }
+        apply = known.filter { change in !seen.contains { $0.id == change.id && $0.changedAt >= change.changedAt } }
+    }
 }
 
 /// Qué hacer en la app Recordatorios con lo que se pidió en los ordenadores.
 public struct ReminderPlan: Equatable, Sendable {
     /// Los que hay que crear aquí.
     public private(set) var create: [SharedDocument.Reminder] = []
-    /// Los que ya están y han cambiado en otro dispositivo.
+    /// Los que ya están y han cambiado en otro dispositivo. Los que llevan `isDeleted` hay que borrarlos.
     public private(set) var update: [SharedDocument.Reminder] = []
     /// Lo que este dispositivo pasa a saber de cada uno.
     public private(set) var known: [SharedDocument.Reminder] = []
@@ -216,7 +330,7 @@ public struct ReminderPlan: Equatable, Sendable {
             if let here = local[shared.id] {
                 let isNews = before.map { shared.changedAt > $0.changedAt } ?? true
                 if isNews {
-                    if !shared.saysTheSame(as: here) { update.append(shared) }
+                    if shared.isDeleted == true || !shared.saysTheSame(as: here) { update.append(shared) }
                     known.append(shared)
                 } else if here.saysTheSame(as: shared) {
                     known.append(shared)

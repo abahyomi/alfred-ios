@@ -420,7 +420,7 @@ function confirmation(text) {
     'no la borres', 'no los borres', 'no las borres', 'dejalo asi', 'ni se te ocurra'];
   if (refusals.includes(phrase)) return false;
   const yes = list('si claro vale venga adelante correcto eso exacto ok okay okey hazlo confirmo borralo borrala borralos borralas eliminalo eliminala supuesto de acuerdo');
-  return keys.length > 0 && keys.length < 5 && keys.every((key) => yes.has(key)) ? true : null;
+  return keys.length > 0 && keys.length < 5 && phrase !== 'de' && keys.every((key) => yes.has(key)) ? true : null;
 }
 
 /** "El primero", "la segunda", "el último". Devuelve la posición o null. */

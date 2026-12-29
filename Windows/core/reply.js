@@ -124,7 +124,7 @@ class ReplyBuilder {
   short({ kind, title, date, hasTime, days = [], from = null }) {
     const when = days.length ? `${daysName(days)} ${time(date)}` : date ? this.moment(date, hasTime) : '';
     if (kind === 'alarm' && !title) return when + (from ? ` en ${from}` : '');
-    return `«${title}»${when ? `, ${when}` : ''}${from ? `, en ${from}` : ''}`;
+    return `«${title}»${when ? `, ${when}` : ''}${from ? ` en ${from}` : ''}`;
   }
 
   full(item) {
