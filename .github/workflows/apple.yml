@@ -1,0 +1,23 @@
+name: Probar la inteligencia de Apple
+
+# Mira si el Mac de GitHub puede usar la inteligencia de Apple. Si puede, se podrá medir igual que las demás.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/apple.yml"]
+
+jobs:
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > prueba.swift <<'FIN'
+          import FoundationModels
+          print("disponible:", SystemLanguageModel.default.availability)
+          do { print("respuesta:", try await LanguageModelSession().respond(to: "Di hola en español").content) }
+          catch { print("error:", error) }
+          FIN
+          xcrun swiftc -parse-as-library prueba.swift -o prueba 2>/dev/null || (mv prueba.swift main.swift && xcrun swiftc main.swift -o prueba)
+          echo "::notice::$(./prueba 2>&1 | head -c 1500 | tr '\n' ' ')"
+          echo "::notice::$(sw_vers | tr '\n' ' ')"
