@@ -2,20 +2,20 @@ import AlfredCore
 import AppIntents
 import Foundation
 
-/// Los WhatsApp que el iPhone le pasa a Alfred. Se quedan en este dispositivo.
+/// Los WhatsApp que el iPhone le pasa a Alfred. Con la memoria compartida activada, `Assistant` los lleva a los otros dispositivos.
 actor ChatStore {
     static let shared = ChatStore()
 
     private let file = URL.applicationSupportDirectory.appending(path: "whatsapp.json")
-    private lazy var inbox = (try? JSONDecoder().decode(ChatInbox.self, from: Data(contentsOf: file))) ?? ChatInbox()
+    private(set) lazy var inbox = (try? JSONDecoder().decode(ChatInbox.self, from: Data(contentsOf: file))) ?? ChatInbox()
 
     func receive(sender: String, group: String?, text: String) throws {
         inbox.receive(sender: sender, group: group, text: text, at: Date())
         try save()
     }
 
-    func tell() -> String {
-        let text = inbox.tell()
+    func tell(others: [ChatInbox]) -> String {
+        let text = inbox.tell(others: others)
         try? save()
         return text
     }
@@ -44,6 +44,7 @@ struct SaveChatIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         try await ChatStore.shared.receive(sender: sender, group: group, text: text)
+        await Assistant.shared.shareChats()
         return .result()
     }
 }

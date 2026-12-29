@@ -27,7 +27,8 @@ La implementan `Core/Sources/AlfredCore/SharedMemory.swift` y `App/SharedFolder.
     "readAt": "2026-12-28T10:30:00Z",
     "events": [{ "id": "…", "title": "Dentista", "start": "…", "end": "…", "isAllDay": false, "isImportant": true }],
     "tasks": [{ "id": "…", "title": "Llamar", "due": null, "hasTime": false }]
-  }
+  },
+  "chats": { "messages": [{ "sender": "Ana", "group": null, "text": "Hola", "at": "…" }], "toldAt": "…" }
 }
 ```
 
@@ -41,6 +42,8 @@ La implementan `Core/Sources/AlfredCore/SharedMemory.swift` y `App/SharedFolder.
 - **Recordatorios** (`reminders`): solo los pedidos en un ordenador. De cada uno vale el `changedAt` más reciente.
 - **Cambios** (`changes`) y **alarmas** (`alarms`): de cada uno vale el `changedAt` más reciente.
 - **Agenda:** la escriben el iPhone y el iPad, porque Windows no puede leer Calendario ni Recordatorios. Vale la de `readAt` más reciente.
+- **WhatsApp** (`chats`): los mensajes de todos, de los últimos tres días. Son nuevos los posteriores al `toldAt` más reciente, que es la hora del
+  último mensaje que Alfred ha contado en cualquier dispositivo.
 
 ## Un recordatorio pedido en el ordenador
 

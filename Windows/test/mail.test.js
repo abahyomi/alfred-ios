@@ -8,7 +8,7 @@ const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { Mail } = require('../mail');
-const { mailReply } = require('../core/mail');
+const { mailReply, tellChats } = require('../core/mail');
 const { CommandParser } = require('../core/parser');
 
 const HEADERS = {
@@ -97,4 +97,13 @@ test('distingue pedir los correos o los mensajes de otras frases', () => {
   for (const text of ['manda un correo a Ana', 'mándale un mensaje a Ana', 'borra el correo de Ana']) assert.equal(parse(text).type, 'cannotWrite', text);
   assert.notEqual(parse('borra el recordatorio de mandar un correo a Ana').type, 'cannotWrite');
   assert.equal(parse('recuérdame mandar un correo a Ana mañana').type, 'createReminder');
+});
+
+test('lee los WhatsApp que recibe el iPhone', () => {
+  const chat = (sender, group, text, hour) => ({ sender, group, text, at: new Date(2026, 11, 28, hour) });
+  const messages = [chat('Ana', null, 'Hola', 8), chat('Luis', 'Familia', '¿Cenamos?', 9), chat('Ana', null, '¿Vienes?', 10)];
+  const { text, toldAt } = tellChats([{ messages, toldAt: null }, { messages: [], toldAt: null }], now);
+  assert.equal(text, 'Tienes 3 mensajes nuevos de WhatsApp. De Ana: «Hola», «¿Vienes?». De Luis en Familia: «¿Cenamos?».');
+  assert.equal(tellChats([{ messages, toldAt: null }, { messages: [], toldAt }], now).text, 'No tienes mensajes nuevos de WhatsApp. El último fue de Ana: «¿Vienes?».');
+  assert.match(tellChats([{ messages: [], toldAt: null }], now).text, /^Aún no/);
 });

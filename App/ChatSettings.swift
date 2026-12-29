@@ -18,8 +18,8 @@ struct ChatSettings: View {
             Text("WhatsApp")
         } footer: {
             Text("""
-                Necesita iOS 27. Alfred solo conoce los mensajes que te llegan como notificación, sin fotos ni audios, y no entra en tu cuenta. Se \
-                guardan en este dispositivo, pero lo que te lea queda en la conversación.
+                Necesita iOS 27. Alfred solo conoce los mensajes que te llegan como notificación, sin fotos ni audios, y no entra en tu cuenta. Con \
+                la memoria compartida activada, los de los últimos tres días se guardan en tu iCloud Drive para leértelos en todos tus dispositivos.
                 """)
         }
     }

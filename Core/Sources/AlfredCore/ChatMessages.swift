@@ -16,15 +16,13 @@ public struct ChatMessage: Codable, Equatable, Sendable {
     }
 }
 
-/// Los mensajes que han ido llegando a este dispositivo y los que Alfred ya ha contado.
+/// Los mensajes que han llegado a un dispositivo y hasta cuál ha contado Alfred en él. Es `chats` en la memoria compartida.
 public struct ChatInbox: Codable, Equatable, Sendable {
     private static let kept = 100
     private static let days = 3.0
     private static let told = 8
-    public private(set) var pending: [ChatMessage] = []
-    public private(set) var last: ChatMessage?
-    /// Si alguna vez ha llegado uno: si no, falta preparar la automatización.
-    public private(set) var hasReceived = false
+    public private(set) var messages: [ChatMessage] = []
+    public private(set) var toldAt: Date?
 
     public init() {}
 
@@ -32,23 +30,26 @@ public struct ChatInbox: Codable, Equatable, Sendable {
         func clean(_ text: String) -> String { text.split { $0.isWhitespace || $0.isNewline }.joined(separator: " ") }
         let (sender, group, text) = (clean(sender), clean(group ?? ""), clean(text))
         guard !sender.isEmpty, !text.isEmpty else { return }
-        hasReceived = true
-        let short = text.count > 300 ? text.prefix(300) + "…" : text
-        pending.append(ChatMessage(sender: sender, group: group.isEmpty ? nil : group, text: short, at: date))
-        pending = pending.filter { date.timeIntervalSince($0.at) < Self.days * 86400 }.suffix(Self.kept)
+        // Las fechas se comparten sin milésimas: dos mensajes seguidos no pueden caer en el mismo segundo, o uno se quedaría sin contar.
+        let at = max(date.timeIntervalSince1970.rounded(.down), (messages.last?.at.timeIntervalSince1970 ?? 0) + 1)
+        messages.append(ChatMessage(sender: sender, group: group.isEmpty ? nil : group, text: text.count > 300 ? text.prefix(300) + "…" : text,
+                                    at: Date(timeIntervalSince1970: at)))
+        messages = Self.recent(messages, now: date).suffix(Self.kept)
     }
 
-    /// Cuenta los mensajes nuevos y los da por contados.
-    public mutating func tell(now: Date = Date()) -> String {
-        guard hasReceived else {
-            return "Aún no me ha llegado ningún WhatsApp. En mis ajustes tienes los pasos para que el iPhone me los pase."
+    /// Cuenta los mensajes nuevos, también los que llegaron a los otros dispositivos, y los da por contados en todos.
+    public mutating func tell(others: [ChatInbox] = [], now: Date = Date()) -> String {
+        let all = [self] + others
+        guard all.contains(where: { !$0.messages.isEmpty || $0.toldAt != nil }) else {
+            return "Aún no me ha llegado ningún WhatsApp. En los ajustes de Alfred en el iPhone tienes los pasos para que me los pase."
         }
-        pending = pending.filter { now.timeIntervalSince($0.at) < Self.days * 86400 }
-        guard !pending.isEmpty else {
-            guard let last, now.timeIntervalSince(last.at) < Self.days * 86400 else { return "No tienes mensajes nuevos de WhatsApp." }
+        let recent = Self.recent(all.flatMap(\.messages), now: now).sorted { $0.at < $1.at }
+        let limit = all.compactMap(\.toldAt).max() ?? .distantPast
+        let pending = recent.filter { $0.at > limit }
+        guard let newest = pending.last else {
+            guard let last = recent.last else { return "No tienes mensajes nuevos de WhatsApp." }
             return "No tienes mensajes nuevos de WhatsApp. El último fue de \(Self.origin(last)): «\(last.text)»."
         }
-        let total = pending.count
         // Los más recientes, juntos por conversación y en el orden en que llegaron.
         var chats: [(origin: String, texts: [String])] = []
         for message in pending.suffix(Self.told) {
@@ -57,10 +58,14 @@ public struct ChatInbox: Codable, Equatable, Sendable {
             else { chats.append((origin, [message.text])) }
         }
         let list = chats.map { chat in "De \(chat.origin): " + chat.texts.map { "«\($0)»" }.joined(separator: ", ") + "." }.joined(separator: " ")
-        last = pending.last
-        pending = []
-        let count = total == 1 ? "un mensaje nuevo" : "\(total) mensajes nuevos"
-        return "Tienes \(count) de WhatsApp.\(total > Self.told ? " Te leo los \(Self.told) últimos." : "") \(list)"
+        // La hora del mensaje y no la de ahora: otro puede estar todavía de camino.
+        toldAt = newest.at
+        let count = pending.count == 1 ? "un mensaje nuevo" : "\(pending.count) mensajes nuevos"
+        return "Tienes \(count) de WhatsApp.\(pending.count > Self.told ? " Te leo los \(Self.told) últimos." : "") \(list)"
+    }
+
+    private static func recent(_ messages: [ChatMessage], now: Date) -> [ChatMessage] {
+        messages.filter { now.timeIntervalSince($0.at) < days * 86400 }
     }
 
     private static func origin(_ message: ChatMessage) -> String {

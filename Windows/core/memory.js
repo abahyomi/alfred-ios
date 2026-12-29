@@ -14,7 +14,7 @@ const parseDate = (text) => {
 };
 const isText = (value) => typeof value === 'string' && value.length > 0 && value.length < 20000;
 
-const emptyDocument = (device) => ({ format: FORMAT, device, updatedAt: stamp(new Date(0)), clearedAt: null, messages: [], reminders: [], changes: [], alarms: [], agenda: null });
+const emptyDocument = (device) => ({ format: FORMAT, device, updatedAt: stamp(new Date(0)), clearedAt: null, messages: [], reminders: [], changes: [], alarms: [], agenda: null, chats: null });
 
 /** Comprueba un documento leído de la carpeta y descarta lo que no se entienda. Devuelve null si no es de Alfred. */
 function readDocument(text) {
@@ -47,6 +47,12 @@ function readDocument(text) {
       id: each.id, title: isText(each.title) ? each.title : '', at: parseDate(each.at), isOn: each.isOn === true, device: each.device,
       days: array(each.days).filter((day) => Number.isInteger(day) && day > 0 && day < 8), changedAt: parseDate(each.changedAt),
     })),
+    chats: {
+      toldAt: parseDate(json.chats?.toldAt),
+      messages: array(json.chats?.messages).filter((each) => isText(each?.sender) && isText(each.text) && parseDate(each.at)).map((each) => ({
+        sender: each.sender, group: isText(each.group) ? each.group : null, text: each.text, at: parseDate(each.at),
+      })),
+    },
     agenda: agenda ? {
       readAt: agenda,
       events: array(json.agenda.events).filter((each) => isText(each?.title) && parseDate(each.start)).map((each) => ({
@@ -92,6 +98,7 @@ function merge(documents) {
     changes: [...latest(sorted, 'changes').values()],
     alarms: [...latest(sorted, 'alarms').values()].filter((alarm) => alarm.isOn).map((alarm) => ({ ...alarm, from: sorted.find(({ device }) => device.id === alarm.device)?.device.name ?? null })),
     agenda,
+    chats: sorted.map((document) => document.chats),
     hasApple: sorted.some(({ device }) => isApple(device)),
     appliesChanges: sorted.some((document) => isApple(document.device) && document.appliesChanges),
   };
@@ -173,6 +180,12 @@ class DeviceDocument {
     const changedAt = new Date(Math.max(+now, before ? +new Date(before.changedAt) + 1000 : 0));
     const kept = this.data[field].filter((each) => each.id !== value.id && !(isOver(each) && new Date(each.changedAt) < oldest));
     this.data[field] = [...kept, { ...value, changedAt: stamp(changedAt) }];
+    this.changed(now);
+  }
+
+  /** Hasta qué WhatsApp ha contado Alfred en este ordenador. */
+  setChatsTold(at, now = new Date()) {
+    this.data.chats = { messages: [], toldAt: stamp(at) };
     this.changed(now);
   }
 

@@ -447,6 +447,7 @@ final class Assistant {
         guard isSharing else { return }
         do {
             if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
+            memory.setChats(await ChatStore.shared.inbox)
             let others = try await SharedFolder.shared.exchange(memory)
             guard isSharing else { return }
             otherMemories = others
@@ -468,6 +469,15 @@ final class Assistant {
         } catch {
             sharingProblem = error.localizedDescription
         }
+    }
+
+    /// Ha llegado un WhatsApp a este dispositivo, quizá con Alfred cerrado.
+    func shareChats() async { await exchangeMemory() }
+
+    private func chats() async -> String {
+        // Primero se recoge lo último que haya dejado el iPhone.
+        await exchangeMemory()
+        return await ChatStore.shared.tell(others: isSharing ? otherMemories.compactMap(\.chats) : [])
     }
 
     private func show(_ conversation: [(message: SharedDocument.Message, device: SharedDocument.Device)]) {
@@ -562,7 +572,7 @@ final class Assistant {
                 text = await summary(period, builder: builder)
             case .mail(let query): text = await MailStore.answer(query)
             case .cannotWrite: text = MailQuery.cannotWrite
-            case .chats: text = await ChatStore.shared.tell()
+            case .chats: text = await chats()
             case .createReminder(let title, let due, let hasTime):
                 guard !title.isEmpty else {
                     unfinishedRequest = question

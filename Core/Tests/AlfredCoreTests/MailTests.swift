@@ -111,6 +111,17 @@ final class MailTests: XCTestCase {
         XCTAssertEqual(inbox.tell(now: Fixture.now),
                        "Tienes 3 mensajes nuevos de WhatsApp. De Ana: «Hola», «¿Vienes?». De Luis en Familia: «¿Cenamos?».")
         XCTAssertEqual(inbox.tell(now: Fixture.now), "No tienes mensajes nuevos de WhatsApp. El último fue de Ana: «¿Vienes?».")
+        inbox.receive(sender: "Ana", group: nil, text: "Uno", at: Fixture.date(28, 11))
+        inbox.receive(sender: "Ana", group: nil, text: "Dos", at: Fixture.date(28, 11))
+        // El iPad lo lee de la memoria compartida, y el iPhone ya no lo repite.
+        var document = SharedDocument(device: .init(id: "a", name: "el iPhone", kind: "iphone"))
+        document.setChats(inbox)
+        let shared = SharedDocument(data: document.data)!.chats!
+        XCTAssertEqual(shared, inbox)
+        var iPad = ChatInbox()
+        XCTAssertEqual(iPad.tell(others: [shared], now: Fixture.date(28, 12)), "Tienes 2 mensajes nuevos de WhatsApp. De Ana: «Uno», «Dos».")
+        XCTAssertTrue(inbox.tell(others: [iPad], now: Fixture.date(28, 12)).hasPrefix("No tienes"))
+        inbox = ChatInbox()
         inbox.receive(sender: "Ana", group: nil, text: "Viejo", at: Fixture.date(24))
         XCTAssertEqual(inbox.tell(now: Fixture.date(32)), "No tienes mensajes nuevos de WhatsApp.")
     }

@@ -69,7 +69,8 @@ cuentas. Lo importante lo decide Gmail. Alfred abre la bandeja en modo de solo l
 cifrada en el dispositivo y no se comparte.
 
 **WhatsApp:** Alfred no entra en tu cuenta. Una automatización de Atajos (iOS 27) le pasa el texto de cada notificación, siguiendo los pasos de sus
-ajustes. No conoce los mensajes antiguos, las fotos, los audios ni los chats silenciados. Los mensajes se guardan tres días en el dispositivo.
+ajustes. No conoce los mensajes antiguos, las fotos, los audios ni los chats silenciados. Los mensajes se guardan tres días en el
+dispositivo y, si compartes la memoria, en tu iCloud Drive, para que el iPad y los ordenadores también puedan leértelos.
 
 Lo que Alfred te lee queda en la conversación y, si compartes la memoria, en tu iCloud Drive.
 

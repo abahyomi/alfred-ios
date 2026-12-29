@@ -6,7 +6,7 @@ const { ReplyBuilder, HELP } = require('./core/reply');
 const orders = require('./core/orders');
 const { interval, addDays } = require('./core/dates');
 const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
-const { CANNOT_WRITE } = require('./core/mail');
+const { CANNOT_WRITE, tellChats } = require('./core/mail');
 const { AssistantError } = require('./online');
 
 const FRESH_MINUTES = 30;
@@ -135,7 +135,11 @@ class Replies {
       case 'events': return { text: this.agendaNote(this.events(builder, command.period, command.importantOnly)) };
       case 'weather': return { text: await this.weather(builder, command) };
       case 'summary': return { text: await this.summary(builder, command.period) };
-      case 'chats': return { text: 'Los WhatsApp solo me llegan en el iPhone. Pregúntamelo allí.' };
+      case 'chats': {
+        const { text, toldAt } = tellChats(this.shared.memory.chats, this.now());
+        if (toldAt) this.shared.own.setChatsTold(toldAt, this.now());
+        return { text };
+      }
       case 'cannotWrite': return { text: CANNOT_WRITE };
       case 'mail': return { text: await this.mail.answer(command) };
       case 'createReminder': return { text: this.create(command, question) };

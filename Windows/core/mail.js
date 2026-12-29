@@ -199,10 +199,35 @@ function sentence({ importantOnly, isToday }, { total, important, items }) {
   return `tienes ${all}${note}.${more(total)}${shown}.`;
 }
 
+const TOLD = 8;
+
+/** Cuenta los WhatsApp que ha recibido el iPhone. `toldAt` es el último contado, si hay alguno nuevo. Equivale a ChatMessages.swift. */
+function tellChats(inboxes, now) {
+  if (!inboxes.some(({ messages, toldAt }) => messages.length || toldAt)) {
+    return { text: 'Aún no me ha llegado ningún WhatsApp. En los ajustes de Alfred en el iPhone tienes los pasos para que me los pase.' };
+  }
+  const recent = inboxes.flatMap(({ messages }) => messages).filter(({ at }) => now - at < 3 * 864e5).sort((a, b) => a.at - b.at);
+  const limit = Math.max(0, ...inboxes.map(({ toldAt }) => +(toldAt ?? 0)));
+  const pending = recent.filter(({ at }) => at > limit);
+  const origin = ({ sender, group }) => (group ? `${sender} en ${group}` : sender);
+  if (!pending.length) {
+    const last = recent.at(-1);
+    return { text: `No tienes mensajes nuevos de WhatsApp.${last ? ` El último fue de ${origin(last)}: «${last.text}».` : ''}` };
+  }
+  const chats = new Map();
+  for (const message of pending.slice(-TOLD)) chats.set(origin(message), [...(chats.get(origin(message)) ?? []), `«${message.text}»`]);
+  const count = pending.length === 1 ? 'un mensaje nuevo' : `${pending.length} mensajes nuevos`;
+  return {
+    text: `Tienes ${count} de WhatsApp.${pending.length > TOLD ? ` Te leo los ${TOLD} últimos.` : ''} `
+      + [...chats].map(([from, texts]) => `De ${from}: ${texts.join(', ')}.`).join(' '),
+    toldAt: pending.at(-1).at,
+  };
+}
+
 /** Redacta la respuesta para todas las cuentas. */
 const mailReply = (query, accounts) => accounts.map((account) => {
   const text = sentence(query, account);
   return accounts.length > 1 ? `En ${account.address.split('@')[0]}, ${text}` : text[0].toUpperCase() + text.slice(1);
 }).join(' ');
 
-module.exports = { MailSession, MailError, mailQuery, mailReply, asksForChats, asksToWrite, CANNOT_WRITE };
+module.exports = { MailSession, MailError, mailQuery, mailReply, asksForChats, asksToWrite, CANNOT_WRITE, tellChats };

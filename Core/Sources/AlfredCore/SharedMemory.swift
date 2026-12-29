@@ -180,6 +180,8 @@ public struct SharedDocument: Codable, Equatable, Sendable {
     public private(set) var changes: [Change]? = []
     public private(set) var alarms: [Alarm]? = []
     public private(set) var agenda: Agenda?
+    /// Los WhatsApp que ha recibido este dispositivo. Falta en las versiones antiguas.
+    public private(set) var chats: ChatInbox?
 
     public init(device: Device) { self.device = device }
 
@@ -240,6 +242,12 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         // Las fechas se escriben sin milésimas: dos cambios seguidos tienen que quedar en orden.
         alarm.changedAt = max(now, all.first { $0.id == alarm.id }?.changedAt.addingTimeInterval(1) ?? now)
         alarms = (all.filter { $0.id != alarm.id && ($0.isOn || $0.changedAt > now.addingTimeInterval(-60 * 86400)) } + [alarm]).sorted { $0.id < $1.id }
+        updatedAt = now
+    }
+
+    public mutating func setChats(_ new: ChatInbox, now: Date = Date()) {
+        guard new != chats else { return }
+        chats = new
         updatedAt = now
     }
 
