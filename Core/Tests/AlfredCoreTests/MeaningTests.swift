@@ -18,10 +18,12 @@ final class MeaningTests: XCTestCase {
 
     func testModelCannotInvent() {
         func meaning(_ text: String, _ action: MeaningAction) -> Meaning { MeaningAction.meaning(of: [action], text: text, context: "") }
-        XCTAssertEqual(meaning("quita eso", .init(intent: "delete", what: "dentista")), .question("quita eso"))
-        XCTAssertEqual(meaning("llamar a Luis", .init(intent: "reminder", what: "llamar a Luis", when: "mañana a las tres")), .question("llamar a Luis"))
+        XCTAssertEqual(meaning("quita eso", .init(intent: "delete", what: "dentista")), .chat)
+        XCTAssertEqual(meaning("llamar a Luis", .init(intent: "reminder", what: "llamar a Luis", when: "mañana a las tres")), .requests(["recuérdame llamar a Luis"]))
         XCTAssertEqual(meaning("¿Y eso se cura?", .init(intent: "knowledge", what: "¿Qué cura la diabetes de mi madre Ana?")), .question("¿Y eso se cura?"))
         XCTAssertEqual(meaning("Al final no ceno con Ana", .init(intent: "change", what: "ceno con Ana")), .requests(["borra ceno con Ana"]))
+        XCTAssertEqual(meaning("Al final no ceno con Ana", .init(intent: "delete")), .requests(["borra ceno con Ana"]))
+        XCTAssertEqual(meaning("Al final no", .init(intent: "delete")), .chat)
         XCTAssertEqual(meaning("tengo un hijo", .init(intent: "tellsFact", what: "mi hijo se llama Leo")), .chat)
     }
 

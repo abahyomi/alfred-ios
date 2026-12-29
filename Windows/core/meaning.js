@@ -30,6 +30,10 @@ function isMostly(value, known) {
   return words.filter((word) => known.has(word) || (word.length > 4 && [...known].some((each) => each.startsWith(word.slice(0, 4))))).length * 2 >= words.length;
 }
 
+const fillers = new Set('no ya al final a es que pues mejor tampoco entonces lo de vaya uf oye va voy eso esa ese quita borra anula cancela cambia'.split(' '));
+/** Cuando el modelo sabe qué hacer pero no con qué, el asunto está en la frase: de «al final no ceno con Ana» queda «ceno con Ana». */
+const subject = (phrase) => phrase.split(/\s+/).filter((word) => !fillers.has(normalize(word).replace(/[^\p{L}\p{N}]/gu, ''))).join(' ');
+
 /** Una acción elegida por el modelo, dicha con una frase que CommandParser entiende. Null si no es algo que hacer. */
 function sentence({ intent, what, when, city }) {
   const said = {
@@ -49,11 +53,13 @@ function meaning(actions, phrase, { context = '', search = null } = {}) {
   if (['no', 'tampoco'].some((word) => said.has(word))) actions = actions.map((each) => (each.intent === 'change' && !each.when ? { ...each, intent: 'delete' } : each));
   // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
   const heard = new Set([...said, ...wordsIn(context)]);
+  actions = actions.map((each) => (['change', 'delete', 'complete'].includes(each.intent) && !(each.what && isMostly(each.what, heard)) ? { ...each, what: subject(phrase) } : each));
   const planned = actions.filter(({ intent, what, when }) => {
-    if (['change', 'delete', 'complete'].includes(intent)) return what && isMostly(what, heard) && isMostly(when, heard);
-    if (['reminder', 'newEvent', 'alarm'].includes(intent)) return isMostly(when, heard) && isMostly(what, heard);
+    if (['change', 'delete', 'complete'].includes(intent)) return what && isMostly(when, heard);
+    if (['reminder', 'newEvent'].includes(intent)) return isMostly(what, heard);
+    if (intent === 'alarm') return isMostly(when, heard);
     return true;
-  }).map((each) => sentence(['tasks', 'events', 'agenda', 'weather', 'mail'].includes(each.intent) && !isMostly(each.when, heard) ? { ...each, when: '' } : each)).filter(Boolean);
+  }).map((each) => sentence(['reminder', 'newEvent', 'tasks', 'events', 'agenda', 'weather', 'mail'].includes(each.intent) && !isMostly(each.when, heard) ? { ...each, when: '' } : each)).filter(Boolean);
   if (planned.length) return { type: 'requests', sentences: [...new Set(planned)] };
   const [first] = actions;
   if (actions.some(({ intent }) => intent === 'advice')) return { type: 'advice' };
@@ -68,7 +74,8 @@ function meaning(actions, phrase, { context = '', search = null } = {}) {
       const whole = wordsIn(first.what).map(normalize);
       return { type: 'question', text: whole.length > 1 && whole.every((word) => allowed.has(word)) ? first.what : phrase };
     }
-    default: return { type: 'question', text: phrase };
+    // Quería hacer algo con su agenda y no está claro qué: eso no se busca en internet.
+    default: return first ? { type: 'chat' } : { type: 'question', text: phrase };
   }
 }
 

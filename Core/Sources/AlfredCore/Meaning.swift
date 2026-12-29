@@ -51,17 +51,24 @@ public struct MeaningAction: Codable, Equatable, Sendable {
         let said = Set(words(text))
         // «Al final no ceno con Ana» a veces le parece un cambio, pero sin fecha nueva y con un «no» es que se cancela.
         let isDenied = !said.isDisjoint(with: ["no", "tampoco"])
-        let actions = actions.map { $0.intent == "change" && $0.when.isEmpty && isDenied ? MeaningAction(intent: "delete", what: $0.what) : $0 }
         // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
         let heard = said.union(words(context))
+        let actions = actions.map { action in
+            var action = action
+            guard ["change", "delete", "complete"].contains(action.intent) else { return action }
+            if action.intent == "change", action.when.isEmpty, isDenied { action.intent = "delete" }
+            if action.what.isEmpty || !isMostly(action.what, in: heard) { action.what = subject(of: text) }
+            return action
+        }
         let planned = actions.compactMap { action -> String? in
             switch action.intent {
             case "change", "delete", "complete":
-                guard !action.what.isEmpty, isMostly(action.what, in: heard), isMostly(action.when, in: heard) else { return nil }
-            case "reminder", "newEvent", "alarm":
-                guard isMostly(action.when, in: heard), isMostly(action.what, in: heard) else { return nil }
-            case "tasks", "events", "agenda", "weather", "mail":
+                guard !action.what.isEmpty, isMostly(action.when, in: heard) else { return nil }
+            case "alarm":
+                guard isMostly(action.when, in: heard) else { return nil }
+            case "reminder", "newEvent", "tasks", "events", "agenda", "weather", "mail":
                 var action = action
+                if ["reminder", "newEvent"].contains(action.intent), !isMostly(action.what, in: heard) { return nil }
                 if !isMostly(action.when, in: heard) { action.when = "" }
                 return action.sentence
             default: break
@@ -83,8 +90,15 @@ public struct MeaningAction: Codable, Equatable, Sendable {
             let allowed = said.union(words(search))
             let whole = words(first.what)
             return .question(whole.count > 1 && whole.allSatisfy(allowed.contains) ? first.what : text)
-        default: return .question(text)
+        // Quería hacer algo con su agenda y no está claro qué: eso no se busca en internet.
+        default: return .chat
         }
+    }
+
+    private static let fillers = Set("no ya al final a es que pues mejor tampoco entonces lo de vaya uf oye va voy eso esa ese quita borra anula cancela cambia".split(separator: " ").map(String.init))
+    /// Cuando el modelo sabe qué hacer pero no con qué, el asunto está en la frase: de «al final no ceno con Ana» queda «ceno con Ana».
+    private static func subject(of text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).filter { !fillers.contains($0.lowercased().trimmingCharacters(in: .alphanumerics.inverted)) }.joined(separator: " ")
     }
 
     /// Admite alguna palabra distinta, como «comprar» en vez de «comprado».

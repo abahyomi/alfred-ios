@@ -24,13 +24,15 @@ test('lo que decide el modelo se convierte en algo que Alfred sabe hacer', () =>
   deepEqual(types('la hora y el tiempo en Teror', action('time'), action('weather', '', '', 'Teror')), ['time', 'weather']);
   deepEqual(types('Lo del jefe se pasa a las once', action('change', 'lo del jefe', 'a las once')), ['change']);
   deepEqual(meaning([action('change', 'ceno con Ana')], 'Al final no ceno con Ana').sentences, ['borra ceno con Ana']);
+  deepEqual(meaning([action('delete')], 'Al final no ceno con Ana').sentences, ['borra ceno con Ana']);
+  equal(meaning([action('delete')], 'Al final no').type, 'chat');
   deepEqual(types('Cállate un rato', action('end')), ['stop']);
   for (const intent of INTENTS) ok(meaning([action(intent, 'médico', 'mañana')], 'el médico mañana').type, intent);
 });
 
 test('no deja que el modelo se invente nada', () => {
-  equal(meaning([action('delete', 'dentista')], 'quita eso').type, 'question');
-  equal(meaning([action('reminder', 'llamar a Luis', 'mañana a las tres')], 'llamar a Luis').type, 'question');
+  equal(meaning([action('delete', 'dentista')], 'quita eso').type, 'chat');
+  equal(meaning([action('reminder', 'llamar a Luis', 'mañana a las tres')], 'llamar a Luis').sentences[0], 'recuérdame llamar a Luis');
   // Lo que sabe de la persona no puede acabar en una búsqueda en internet.
   equal(meaning([action('knowledge', '¿Qué cura la diabetes de mi madre Ana?')], '¿Y eso se cura?').text, '¿Y eso se cura?');
   equal(meaning([action('tellsFact', 'mi hijo se llama Leo')], 'tengo un hijo').type, 'chat');
