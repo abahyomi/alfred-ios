@@ -6,6 +6,7 @@ const { ReplyBuilder, HELP } = require('./core/reply');
 const orders = require('./core/orders');
 const { interval, addDays } = require('./core/dates');
 const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
+const { CANNOT_WRITE } = require('./core/mail');
 const { AssistantError } = require('./online');
 
 const FRESH_MINUTES = 30;
@@ -17,8 +18,8 @@ const capital = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 class Replies {
   /** settings: { city, exaKey, told } con lectura y escritura. */
-  constructor({ shared, online, settings, now = () => new Date() }) {
-    Object.assign(this, { shared, online, settings, now });
+  constructor({ shared, online, mail, settings, now = () => new Date() }) {
+    Object.assign(this, { shared, online, mail, settings, now });
     /** El recordatorio al que le falta la hora. */
     this.pendingReminder = null;
     /** Un «recuérdame» al que le falta el qué. */
@@ -134,6 +135,9 @@ class Replies {
       case 'events': return { text: this.agendaNote(this.events(builder, command.period, command.importantOnly)) };
       case 'weather': return { text: await this.weather(builder, command) };
       case 'summary': return { text: await this.summary(builder, command.period) };
+      case 'chats': return { text: 'Los WhatsApp solo me llegan en el iPhone. Pregúntamelo allí.' };
+      case 'cannotWrite': return { text: CANNOT_WRITE };
+      case 'mail': return { text: await this.mail.answer(command) };
       case 'createReminder': return { text: this.create(command, question) };
       case 'createEvent': return { text: this.createEvent(command, builder) };
       case 'createAlarm': return { text: this.createAlarm(command, builder) };

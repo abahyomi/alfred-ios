@@ -123,7 +123,7 @@ public struct ReplyBuilder {
     public func currentDate() -> String { "Hoy es \(format(now, "EEEE, d 'de' MMMM 'de' yyyy"))." }
 
     public static let help = """
-        Puedes preguntarme cualquier cosa y buscaré la respuesta. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
+        Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
         hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», \
         «pasa la reunión al viernes» o «pon una alarma a las siete».
         """

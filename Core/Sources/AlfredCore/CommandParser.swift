@@ -95,6 +95,7 @@ public struct CommandParser {
         if let closing = Self.closing(words.map(\.key)) { return closing }
 
         if let search = parseSearch(words) { return search }
+        if Self.asksToWrite(words.map(\.key)) { return .cannotWrite }
         if let order = parseOrder(words) { return order }
         if let reminder = parseReminder(words) { return reminder }
 
@@ -131,6 +132,8 @@ public struct CommandParser {
             return .weather(period ?? .today, city: city(in: words))
         }
         if isGeneral { return .question(text) }
+        if !isDefinition, let mail = Self.mailQuery(in: keys, isPersonal: isPersonal, isToday: period == .today) { return .mail(mail) }
+        if !isDefinition, Self.asksForChats(keys, isPersonal: isPersonal) { return .chats }
 
         let asksTasks = !set.isDisjoint(with: [
             "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes",

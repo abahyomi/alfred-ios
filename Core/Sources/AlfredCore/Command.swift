@@ -26,6 +26,11 @@ public enum Command: Equatable, Sendable {
     case tasks(Period)
     case events(Period, importantOnly: Bool)
     case weather(Period, city: String?)
+    case mail(MailQuery)
+    /// Los mensajes de WhatsApp.
+    case chats
+    /// Mandar o borrar correos o mensajes, que Alfred no hace.
+    case cannotWrite
     case createReminder(title: String, due: Date?, hasTime: Bool)
     /// Sin `start` falta el día; con `start` y sin hora, dura todo el día. `minutes` es lo que dura, si se dice.
     case createEvent(title: String, start: Date?, hasTime: Bool, minutes: Int?)

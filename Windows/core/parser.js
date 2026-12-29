@@ -4,6 +4,7 @@
 const { words: split, startsWith, includesPhrase } = require('./text');
 const { startOfDay, addDays, at, daysBetween } = require('./dates');
 const { errand, simplify } = require('./reminder-phrases');
+const { mailQuery, asksForChats, asksToWrite } = require('./mail');
 const { parseOrder } = require('./orders');
 
 const list = (text) => new Set(text.trim().split(/\s+/));
@@ -131,7 +132,7 @@ class CommandParser {
     if (!words.length) return { type: 'greeting' };
     const keys = keysOf(words);
     if (isFarewell(keys)) return { type: 'stop' };
-    const special = closing(keys) ?? parseSearch(words) ?? parseOrder(this, words) ?? this.parseReminder(words);
+    const special = closing(keys) ?? parseSearch(words) ?? (asksToWrite(keys) ? { type: 'cannotWrite' } : null) ?? parseOrder(this, words) ?? this.parseReminder(words);
     if (special) return special;
 
     const set = new Set(keys);
@@ -158,6 +159,9 @@ class CommandParser {
     const isWeatherNow = period !== null || some(set, list('hace va esta hay'));
     if (asksWeather && !isDefinition && (!isGeneral || isWeatherNow)) return { type: 'weather', period: period ?? 0, city: cityIn(words) };
     if (isGeneral) return question;
+    const mail = !isDefinition && mailQuery(keys, isPersonal, period === 0);
+    if (mail) return mail;
+    if (!isDefinition && asksForChats(keys, isPersonal)) return { type: 'chats' };
 
     const asksTasks = some(set, list('tarea tareas recordatorio recordatorios pendiente pendientes'))
       || (set.has('hacer') && set.has('tengo')) || includesPhrase(keys, ['me', 'toca']) || includesPhrase(keys, ['me', 'queda']);

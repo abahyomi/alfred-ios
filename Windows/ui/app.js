@@ -34,7 +34,7 @@ function paintMessages() {
 }
 
 function paintSettings() {
-  const { hasKey, city, opensAtLogin, shortcut, version, sharing } = view.settings;
+  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing } = view.settings;
   $('sharing').textContent = sharing.problem ?? (sharing.folder
     ? `Alfred comparte la conversación, los recordatorios, las tareas y los eventos en ${sharing.folder}.`
     : 'No encuentro iCloud Drive en este ordenador. Instala iCloud para Windows, inicia sesión y activa iCloud Drive; Alfred lo detectará solo.');
@@ -47,6 +47,11 @@ function paintSettings() {
     $('key-status').textContent = hasKey ? 'La búsqueda con Exa está activada.'
       : 'Sin clave, Alfred responde con Wikipedia. Puedes usar la misma que en el iPhone. Exa recibe tus preguntas generales, pero no tus tareas ni tu calendario.';
   }
+  $('mail-accounts').replaceChildren(...mail.map((address) => {
+    const row = element('li', { textContent: `${address} ` });
+    row.append(element('button', { className: 'link', textContent: 'Quitar', ariaLabel: `Quitar ${address}`, onclick: () => alfred.removeMail(address) }));
+    return row;
+  }));
   $('login').checked = opensAtLogin;
   $('shortcut').textContent = shortcut ? 'Para hablarle desde cualquier programa, pulsa Ctrl + Mayús + Espacio.' : '';
   $('version').textContent = `Alfred ${version}`;
@@ -84,8 +89,12 @@ function openChat(isOpen) {
 function openSettings() {
   delete $('key-status').dataset.isResult;
   $('city-status').textContent = '';
+  $('mail-status').textContent = MAIL_NOTE;
   $('settings').showModal();
 }
+
+const MAIL_NOTE = 'No uses tu contraseña normal: Google te da una de 16 letras solo para Alfred, y puedes anularla cuando quieras. Se guarda cifrada en este '
+  + 'ordenador. Alfred no borra ni marca tus correos, pero lo que te cuente queda en la conversación.';
 
 // MARK: Lo que hace la persona
 
@@ -130,6 +139,13 @@ $('key-form').onsubmit = async (event) => {
   const problem = await alfred.saveKey($('key').value);
   $('key-status').textContent = problem ? `No se ha guardado. ${problem}` : 'Funciona. Ya puedes preguntarle lo que quieras a Alfred.';
   if (!problem) $('key').value = '';
+};
+$('mail-form').onsubmit = async (event) => {
+  event.preventDefault();
+  $('mail-status').textContent = 'Comprobando la cuenta…';
+  const problem = await alfred.addMail({ address: $('mail-address').value, password: $('mail-password').value });
+  $('mail-status').textContent = problem ? `No se ha guardado. ${problem}` : 'Funciona. Pregúntame «¿tengo correos importantes?».';
+  if (!problem) $('mail-form').reset();
 };
 $('key-remove').onclick = () => {
   delete $('key-status').dataset.isResult;

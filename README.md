@@ -9,6 +9,8 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
+| «¿Tengo correos importantes?», «léeme los correos de hoy» | Gmail, con una contraseña de aplicación |
+| «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
@@ -50,6 +52,18 @@ la interpreta ese modelo, que es gratuito y no envía nada fuera.
   que use el micrófono también puede cortarlo: si no consigue volver, te avisa con una notificación. Ábrelo para que siga.
 - **Con la app cerrada del todo:** di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
+
+## Correo y WhatsApp
+
+**Gmail:** activa la verificación en dos pasos de tu cuenta de Google, crea una
+[contraseña de aplicación](https://myaccount.google.com/apppasswords) y pégala en los ajustes de Alfred, en cada dispositivo. Admite varias
+cuentas. Lo importante lo decide Gmail. Alfred abre la bandeja en modo de solo lectura: no marca, manda ni borra nada. La contraseña se guarda
+cifrada en el dispositivo y no se comparte.
+
+**WhatsApp:** Alfred no entra en tu cuenta. Una automatización de Atajos (iOS 27) le pasa el texto de cada notificación, siguiendo los pasos de sus
+ajustes. No conoce los mensajes antiguos, las fotos, los audios ni los chats silenciados. Los mensajes se guardan tres días en el dispositivo.
+
+Lo que Alfred te lee queda en la conversación y, si compartes la memoria, en tu iCloud Drive.
 
 ## Buscar en internet
 

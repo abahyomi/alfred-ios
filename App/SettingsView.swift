@@ -22,6 +22,8 @@ struct SettingsView: View {
                 background
                 sharing
                 internet
+                MailSettings()
+                ChatSettings()
                 Section {
                     row("Alfred", detail: "Tranquila y cercana", voice: .alfred(NeuralVoice.main))
                     ForEach(NeuralVoice.others, id: \.self) { number in

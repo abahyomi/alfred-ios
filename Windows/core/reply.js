@@ -4,7 +4,7 @@ const { normalize, words } = require('./text');
 const { startOfDay, addDays, daysBetween, interval } = require('./dates');
 const { asksHowAlfredIs } = require('./parser');
 
-const HELP = 'Puedes preguntarme cualquier cosa y buscaré la respuesta. También qué tareas tienes hoy, qué eventos importantes hay esta '
+const HELP = 'Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta '
   + 'semana o qué tiempo hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», '
   + '«pasa la reunión al viernes» o «pon una alarma a las siete».';
 
