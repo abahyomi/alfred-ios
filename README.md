@@ -11,6 +11,9 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
 | «¿Tengo correos importantes?», «léeme los correos de hoy» | Gmail, con una contraseña de aplicación |
 | «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
+| «Ponme una cita con el dentista el jueves a las 10», «pásala al viernes», «borra la cita» | Crea, cambia o borra eventos en Calendario |
+| «Cambia el recordatorio de regar las plantas a las 12», «ya he hecho lo de la basura» | Cambia, borra o completa en Recordatorios |
+| «Despiértame a las 7 de lunes a viernes», «¿qué alarmas tengo?», «borra la alarma de las 7» | Alarmas de iOS (26 o posterior) |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
@@ -25,6 +28,11 @@ Para que avisen el iPhone y el iPad, los dos necesitan la misma cuenta de Apple,
 tu nombre > iCloud, y las notificaciones de la app Recordatorios permitidas. En el otro dispositivo avisa Recordatorios, y también
 Alfred si se ha abierto o iOS lo ha despertado después de pedirlo. Por eso el aviso puede llegar dos veces. Sin conexión, solo
 avisa el dispositivo en el que lo pediste.
+
+Al mantener pulsada la notificación salen «Hecho», «En 10 minutos», «En 1 hora» y «Responder», donde puedes escribir
+«mañana a las 9», «hecho» o «bórralo». La notificación de la app Recordatorios, en el otro dispositivo, tiene sus propios botones.
+
+Antes de borrar algo, Alfred pregunta. De un evento que se repite, cambia o borra solo esa vez.
 
 Si no dices la hora:
 
