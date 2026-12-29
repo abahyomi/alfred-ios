@@ -92,6 +92,9 @@ function record(phrases) {
     await page.click('#settings-open');
     await page.waitForTimeout(400);
     await capture('5-ajustes');
+    await page.locator('#mail-form').scrollIntoViewIfNeeded();
+    await page.locator('#clear').scrollIntoViewIfNeeded();
+    await capture('7-correo');
     await page.waitForTimeout(8000);
     assert.match(fs.readFileSync(path.join(data, 'ajustes.json'), 'utf8'), /Beber agua\|/);
     console.log('Todo funciona');
