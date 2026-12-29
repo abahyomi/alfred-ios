@@ -110,7 +110,15 @@ enum ExaKey {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return true }
         let new = item.merging([kSecValueData: Data(key.utf8),
-                                kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 }
+                                kSecAttrAccessible: accessibility]) { $1 }
         return SecItemAdd(new as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Alfred también contesta con la pantalla bloqueada.
+    private static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+
+    /// Las versiones anteriores guardaban la clave de forma que no se podía leer con la pantalla bloqueada.
+    static func allowWhenLocked() {
+        SecItemUpdate(item as CFDictionary, [kSecAttrAccessible: accessibility] as CFDictionary)
     }
 }

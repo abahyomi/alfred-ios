@@ -43,7 +43,12 @@ la interpreta ese modelo, que es gratuito y no envía nada fuera.
   continuar sin repetir su nombre. También empieza con «buenos días», «buenas tardes» o «buenas noches», aunque no digas su
   nombre. Termina cuando le dices «gracias», «perfecto», «chao», «para» o «adiós», o al tocar el botón. Mientras habla
   no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
-- **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
+- **En segundo plano o con la pantalla bloqueada:** si dejas Alfred abierto y pasas a otra app o bloqueas el dispositivo, sigue
+  respondiendo a su nombre. Usa un oído propio incluido en la app, porque el de Apple no funciona ahí. Si nadie habla en 15 segundos,
+  o lo que oye no parece para él, termina la conversación. Gasta más batería, y se quita en los ajustes de Alfred.
+- **Deja de oírte** si cierras Alfred deslizándolo, si reinicias o si iOS lo cierra por falta de memoria. Una llamada u otra app
+  que use el micrófono también puede cortarlo: si no consigue volver, te avisa con una notificación. Ábrelo para que siga.
+- **Con la app cerrada del todo:** di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
 
 ## Buscar en internet
