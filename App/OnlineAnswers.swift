@@ -12,7 +12,7 @@ struct Reply {
 
 /// Responde preguntas generales: con Exa si hay clave y, si no, con Wikipedia.
 enum OnlineAnswers {
-    static func answer(_ question: String, after previous: Exchange?) async throws -> Reply {
+    static func answer(_ question: String, after previous: Exchange?, facts: [Lesson] = []) async throws -> Reply {
         var warning = ""
         let key = ExaKey.saved
         if let key {
@@ -25,13 +25,13 @@ enum OnlineAnswers {
         let search = try await searchWikipedia(question, after: previous)
         let match = search?.match(for: question)
         let sources = match.map { [$0.source] } ?? []
-        if let text = await OpenQuestions.answer(question, context: search?.context, after: previous) {
+        if let text = await OpenQuestions.answer(question, context: search?.context, after: previous, facts: facts) {
             return Reply(text: warning + text, sources: sources, offersSearch: key == nil)
         }
         let text = switch match {
         case let match? where match.isAnswer: "Según Wikipedia: \(match.text)"
         case let match?: "No he encontrado la respuesta exacta. Esto es lo más parecido en Wikipedia: \(match.text)"
-        case nil: "No he encontrado la respuesta."
+        case nil: "No he encontrado la respuesta. Si la sabes, enséñamela: di «aprende que…»."
         }
         return Reply(text: warning + text, sources: sources, offersSearch: key == nil)
     }

@@ -179,6 +179,8 @@ public struct SharedDocument: Codable, Equatable, Sendable {
     /// Vacío quiere decir que este dispositivo sabe aplicar cambios y no ha visto ninguno. En el de una versión antigua falta.
     public private(set) var changes: [Change]? = []
     public private(set) var alarms: [Alarm]? = []
+    /// Lo que la persona ha enseñado a Alfred en este dispositivo o ha cambiado desde él.
+    public private(set) var lessons: [Lesson]? = []
     public private(set) var agenda: Agenda?
 
     public init(device: Device) { self.device = device }
@@ -195,6 +197,7 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         // El documento guardado por una versión antigua.
         changes = changes ?? []
         alarms = alarms ?? []
+        lessons = lessons ?? []
     }
 
     public var data: Data {
@@ -243,6 +246,15 @@ public struct SharedDocument: Codable, Equatable, Sendable {
         updatedAt = now
     }
 
+    /// Aprende, cambia u olvida algo, también si se enseñó en otro dispositivo.
+    public mutating func setLesson(_ lesson: Lesson, now: Date = Date()) {
+        var lesson = lesson
+        let all = lessons ?? []
+        lesson.changedAt = max(now, all.first { $0.id == lesson.id }?.changedAt.addingTimeInterval(1) ?? now)
+        lessons = (all.filter { $0.id != lesson.id && (!$0.isDeleted || $0.changedAt > now.addingTimeInterval(-60 * 86400)) } + [lesson]).sorted { $0.id < $1.id }
+        updatedAt = now
+    }
+
     /// Si no ha cambiado nada, solo se vuelve a escribir cada diez minutos: cada cambio es una subida a iCloud.
     public mutating func setAgenda(_ new: Agenda) {
         if let agenda, agenda.events == new.events, agenda.tasks == new.tasks,
@@ -276,6 +288,16 @@ public struct SharedDocument: Codable, Equatable, Sendable {
             latest[reminder.id] = reminder
         }
         return latest.values.sorted { $0.id < $1.id }
+    }
+
+    /// De cada cosa aprendida vale el cambio más reciente. No incluye las olvidadas. Las más antiguas, primero.
+    public static func lessons(_ documents: [SharedDocument]) -> [Lesson] {
+        var latest: [String: Lesson] = [:]
+        for lesson in documents.sorted(by: { $0.device.id < $1.device.id }).flatMap({ $0.lessons ?? [] }) {
+            if let known = latest[lesson.id], known.changedAt >= lesson.changedAt { continue }
+            latest[lesson.id] = lesson
+        }
+        return latest.values.filter { !$0.isDeleted }.sorted { ($0.changedAt, $0.id) < ($1.changedAt, $1.id) }
     }
 
     /// De cada alarma vale el cambio más reciente. Incluye las apagadas.

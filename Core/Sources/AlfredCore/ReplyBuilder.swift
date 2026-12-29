@@ -125,7 +125,8 @@ public struct ReplyBuilder {
     public static let help = """
         Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
         hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», \
-        «pasa la reunión al viernes» o «pon una alarma a las siete».
+        «pasa la reunión al viernes» o «pon una alarma a las siete». También aprendo: di «aprende que mi madre se llama Ana» o \
+        «cuando diga modo trabajo, dime mis eventos y el tiempo».
         """
 
     // MARK: - Lo que se crea, se cambia o se borra

@@ -23,6 +23,10 @@ La implementan `Core/Sources/AlfredCore/SharedMemory.swift` y `App/SharedFolder.
     { "id": "…", "kind": "event", "title": "Dentista", "start": "…", "end": "…", "isAllDay": false, "isDeleted": false, "changedAt": "…" }
   ],
   "alarms": [{ "id": "…", "title": "", "at": "2026-12-29T07:00:00Z", "days": [1, 2, 3, 4, 5], "device": "…", "isOn": true, "changedAt": "…" }],
+  "lessons": [
+    { "id": "…", "kind": "fact", "trigger": "", "text": "Mi madre se llama Ana", "isDeleted": false, "changedAt": "…" },
+    { "id": "…", "kind": "order", "trigger": "modo trabajo", "text": "dime mis eventos y el tiempo", "isDeleted": false, "changedAt": "…" }
+  ],
   "agenda": {
     "readAt": "2026-12-28T10:30:00Z",
     "events": [{ "id": "…", "title": "Dentista", "start": "…", "end": "…", "isAllDay": false, "isImportant": true }],
@@ -39,7 +43,7 @@ La implementan `Core/Sources/AlfredCore/SharedMemory.swift` y `App/SharedFolder.
 
 - **Conversación:** todos los mensajes por orden de hora, los 200 últimos. Se descartan los anteriores al `clearedAt` más reciente.
 - **Recordatorios** (`reminders`): solo los pedidos en un ordenador. De cada uno vale el `changedAt` más reciente.
-- **Cambios** (`changes`) y **alarmas** (`alarms`): de cada uno vale el `changedAt` más reciente.
+- **Cambios** (`changes`), **alarmas** (`alarms`) y **lo aprendido** (`lessons`): de cada uno vale el `changedAt` más reciente.
 - **Agenda:** la escriben el iPhone y el iPad, porque Windows no puede leer Calendario ni Recordatorios. Vale la de `readAt` más reciente.
 
 ## Un recordatorio pedido en el ordenador
@@ -70,3 +74,9 @@ tiene que quedar, no qué ha cambiado.
 Suenan en el dispositivo en el que se pidieron (`device`). Las de un ordenador las pone además el iPhone, porque el ordenador puede estar
 apagado. `days` va del 1, el lunes, al 7; vacío, suena una sola vez en `at`. Si se repite, de `at` solo vale la hora. Cualquier dispositivo
 puede cambiar una alarma ajena escribiéndola en su documento con un `changedAt` nuevo; borrarla es `isOn: false`.
+
+## Lo aprendido
+
+`lessons` guarda lo que la persona enseña hablando: datos (`fact`) y órdenes nuevas (`order`), que hacen lo que dice `text` cuando ella dice
+`trigger`. Cualquier dispositivo puede cambiar u olvidar algo ajeno escribiéndolo en su documento con un `changedAt` nuevo. Las reglas están
+en `Lessons.swift` y `Windows/core/lessons.js`, y sus frases de prueba en `Windows/test/lessons.json`. Va sin cifrar, como lo demás.

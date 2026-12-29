@@ -173,6 +173,8 @@ public struct CommandParser {
         guard keys.count > 1 || keys.first != "para", let last = keys.last else { return false }
         let links: Set = ["que", "de", "del", "para", "a", "al", "el", "la", "las", "los", "un", "una", "y", "en", "con", "por", "mi", "su", "o"]
         if links.contains(last) { return true }
+        // "Cuando diga modo trabajo...": falta qué hacer.
+        if case .order(_, "") = Lessons().request(in: text) { return true }
         if case .createReminder(let title, _, _) = CommandParser().parse(text) { return title.isEmpty }
         return false
     }

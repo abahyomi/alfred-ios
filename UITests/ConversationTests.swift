@@ -97,6 +97,32 @@ final class ConversationTests: XCTestCase {
         ask("sí", expecting: "He borrado el recordatorio «Regar las plantas»")
     }
 
+    /// Aprende datos y órdenes, los usa después de cerrar la app, los enseña en los ajustes y los olvida.
+    func testLearns() {
+        launch(hearing: "")
+        ask("Aprende que mi madre se llama Ana", expecting: "Aprendido: tu madre se llama Ana")
+        ask("¿Cómo se llama mi perro?", expecting: "Eso no me lo has enseñado todavía")
+        ask("Cuando diga modo trabajo, dime la hora y mis tareas de hoy", expecting: "Cuando digas «modo trabajo», haré esto")
+        ask("Cuando diga modo luz, enciende la luz del salón", expecting: "No sé hacer «enciende la luz del salón»|haré esto")
+        capture("15-aprende")
+        app.terminate()
+        launch(hearing: "")
+        ask("¿Cómo se llama mi madre?", expecting: "Tu madre se llama Ana")
+        ask("Modo trabajo", expecting: "(Son las|Es la) .*(tarea|pendiente)")
+        ask("¿Qué has aprendido?", expecting: "He aprendido esto: tu madre se llama Ana")
+        capture("15-aprendido")
+        app.buttons["Ajustes"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lo que he aprendido'")).firstMatch
+        find(row)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Mi madre se llama Ana"].waitForExistence(timeout: 5))
+        capture("15-ajustes")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Listo"].tap()
+        ask("Olvida lo de mi madre", expecting: "¿Olvido que tu madre se llama Ana")
+        ask("sí", expecting: "Olvidado")
+    }
+
     /// El simulador no siempre pregunta por el permiso de las alarmas: basta con que se ponga o lo explique.
     func testSetsAlarm() {
         launch(hearing: "")

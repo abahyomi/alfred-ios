@@ -73,6 +73,9 @@ final class Assistant {
             return otherMemories.first { $0.device.id == id }?.device.name ?? "otro dispositivo"
         },
         saveAlarm: { [weak self] in self?.save($0) })
+    @ObservationIgnored private lazy var teacher = Teacher(
+        lessons: { [weak self] in self?.lessons ?? [] },
+        save: { [weak self] in self?.save($0) })
     private var work: Task<Void, Never>?
     private var isOnScreen = false
     /// Fuera de la pantalla, pero todavía con el micrófono abierto.
@@ -320,7 +323,7 @@ final class Assistant {
     private func heard(_ text: String) {
         guard state == .listening else { return }
         // Un "vale" suelto no pide nada: se sigue escuchando sin interrumpir.
-        if text.isEmpty || (pendingReminder == nil && !planner.isWaiting && CommandParser().parse(text) == .acknowledgment) {
+        if text.isEmpty || (pendingReminder == nil && !planner.isWaiting && !teacher.isWaiting && CommandParser().parse(text) == .acknowledgment) {
             keepListening()
         } else if isAwakeInBackground, !wasCalled, !isMeantForAlfred(text) {
             endConversation()
@@ -331,7 +334,7 @@ final class Assistant {
 
     /// En segundo plano, lo que se oye después de una respuesta puede ser la tele u otra persona: no se busca en internet.
     private func isMeantForAlfred(_ text: String) -> Bool {
-        guard pendingReminder == nil, unfinishedRequest == nil, !planner.isWaiting else { return true }
+        guard pendingReminder == nil, unfinishedRequest == nil, !planner.isWaiting, !teacher.expects(text) else { return true }
         return switch CommandParser().parse(text, after: lastCommand) {
         case .question: CommandParser.isClearQuestion(text)
         // «Cambia eso»: lo puede haber dicho cualquiera.
@@ -391,6 +394,21 @@ final class Assistant {
         memory.setAlarm(alarm)
         LocalMemory.save(memory)
         Task { await exchangeMemory() }
+    }
+
+    /// Lo que la persona le ha enseñado, en este dispositivo o en otro.
+    var lessons: [Lesson] { SharedDocument.lessons(otherMemories + [memory]) }
+
+    private func save(_ lesson: Lesson) {
+        memory.setLesson(lesson)
+        LocalMemory.save(memory)
+        Task { await exchangeMemory() }
+    }
+
+    func forget(_ lesson: Lesson) {
+        var lesson = lesson
+        lesson.isDeleted = true
+        save(lesson)
     }
 
     /// Empieza a compartir en la carpeta elegida, con lo que ya se ha hablado.
@@ -523,7 +541,12 @@ final class Assistant {
                 }
             }
             if planner.isWaiting, let text = try await planner.answer(question) { return Reply(text: text) }
-            let text: String
+            if let text = await teacher.answer(question) { return Reply(text: text) }
+            if unfinishedRequest == nil {
+                let before = messages.dropLast().last { $0.author == .person }?.text
+                if let text = await teacher.reply(to: question, before: before) { return Reply(text: text) }
+                if let steps = teacher.steps(for: question) { return await run(steps) }
+            }
             var question = question
             var command = CommandParser().parse(question, after: lastCommand)
             if let start = unfinishedRequest {
@@ -539,65 +562,105 @@ final class Assistant {
                 command = .question(question)
             }
             // Las reglas son inmediatas; el modelo solo interviene si no reconocen la frase.
-            if case .question = command, !CommandParser.isClearQuestion(question) {
-                switch await Interpreter.meaning(of: question, context: recentMessages) {
-                case .request(let sentence) where !sentence.isEmpty:
-                    command = CommandParser().parse(sentence)
-                    if case .question = command { command = .question(question) }
-                case .chat:
-                    if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch) { return Reply(text: text) }
-                default: break
+            if case .question = command {
+                let known = Lessons.facts(for: question, in: lessons)
+                if !known.answers.isEmpty { return Reply(text: Lessons.tell(known.answers)) }
+                if !CommandParser.isClearQuestion(question) {
+                    switch await Interpreter.meaning(of: question, context: recentMessages, facts: lessons) {
+                    case .requests(let sentences):
+                        let commands = sentences.map { CommandParser().parse($0) }.filter { if case .question = $0 { false } else { true } }
+                        if commands.count > 1 { return await run(sentences.map { .ask($0) }) }
+                        if let only = commands.first { command = only }
+                    case .fact(let fact): return Reply(text: teacher.learn(fact: fact))
+                    case .chat:
+                        if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch, facts: lessons) { return Reply(text: text) }
+                    case .unable: return Reply(text: "Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. \(Lessons.howTo)")
+                    case .question, nil: break
+                    }
+                }
+                if case .question = command {
+                    if !known.related.isEmpty { return Reply(text: Lessons.tellRelated(known.related)) }
+                    if Lessons.isAboutPerson(question) { return Reply(text: Lessons.unknownFact) }
                 }
             }
-            lastCommand = command
-            switch command {
-            case .tasks(let period):
-                text = builder.tasks(try await agenda.tasks(), period: period)
-            case .events(let period, let importantOnly):
-                text = builder.events(try await agenda.events(in: period), period: period, importantOnly: importantOnly)
-            case .weather(let period, let city):
-                let (forecast, place) = try await weather.forecast(city: city)
-                text = builder.weather(forecast, period: period, place: place)
-            case .summary(let period):
-                text = await summary(period, builder: builder)
-            case .mail(let query): text = await MailStore.answer(query)
-            case .cannotWrite: text = MailQuery.cannotWrite
-            case .chats: text = await ChatStore.shared.tell()
-            case .createReminder(let title, let due, let hasTime):
-                guard !title.isEmpty else {
-                    unfinishedRequest = question
-                    return Reply(text: "¿Qué quieres que te recuerde?")
-                }
-                let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
-                planner.last = (.reminder, identifier)
-                if !hasTime { pendingReminder = (identifier, title, due) }
-                var warning = ""
-                if hasTime, let due { warning = await notify(identifier, title: title, at: due) }
-                text = builder.created(title: title, due: due, hasTime: hasTime) + warning
-            case .createEvent(let title, let start, let hasTime, let minutes):
-                text = try await planner.createEvent(title: title, start: start, hasTime: hasTime, minutes: minutes)
-            case .createAlarm(let title, let date, let days):
-                text = try await planner.createAlarm(title: title, at: date, days: days)
-            case .alarms: text = planner.listAlarms()
-            case .edit(let query, let change):
-                text = try await planner.change(query, change) ?? builder.notFound(query)
-            case .time: text = builder.currentTime()
-            case .date: text = builder.currentDate()
-            case .greeting: text = ReplyBuilder.greeting(for: question)
-            case .help: text = ReplyBuilder.help
-            case .acknowledgment: text = "Dime, ¿qué más necesitas?"
-            case .stop, .thanks:
-                isInConversation = false
-                text = ReplyBuilder.farewell(for: question)
-            case .question(let question):
-                let reply = try await OnlineAnswers.answer(question, after: lastSearch)
-                lastSearch = Exchange(question: question, answer: reply.text)
-                return reply
-            }
-            return Reply(text: text)
+            return try await carryOut(command, question: question)
         } catch {
             return Reply(text: error.localizedDescription)
         }
+    }
+
+    /// Hace una detrás de otra las cosas de una orden aprendida. Si una falla, sigue con las demás.
+    private func run(_ steps: [LessonStep]) async -> Reply {
+        var replies: [Reply] = []
+        for (index, step) in steps.enumerated() {
+            guard !Task.isCancelled else { break }
+            switch step {
+            case .say(let text): replies.append(Reply(text: text.last.map { ".!?".contains($0) } == true ? text : text + "."))
+            case .ask(let sentence):
+                do {
+                    replies.append(try await carryOut(CommandParser().parse(sentence), question: sentence))
+                } catch {
+                    replies.append(Reply(text: error.localizedDescription))
+                }
+                // Lo siguiente no puede ser la respuesta a lo que acaba de preguntar.
+                if index < steps.count - 1, let text = await chooseTime() { replies.append(Reply(text: text)) }
+            // Se aprendió en otra versión que sí sabía hacerlo.
+            case .unknown(let text), .forbidden(let text): replies.append(Reply(text: "No sé hacer «\(text)»."))
+            }
+            if planner.isWaiting || unfinishedRequest != nil { break }
+        }
+        return Reply(text: replies.map(\.text).joined(separator: " "), sources: replies.flatMap(\.sources), offersSearch: replies.contains(where: \.offersSearch))
+    }
+
+    private func carryOut(_ command: Command, question: String) async throws -> Reply {
+        let builder = ReplyBuilder()
+        let text: String
+        lastCommand = command
+        switch command {
+        case .tasks(let period):
+            text = builder.tasks(try await agenda.tasks(), period: period)
+        case .events(let period, let importantOnly):
+            text = builder.events(try await agenda.events(in: period), period: period, importantOnly: importantOnly)
+        case .weather(let period, let city):
+            let (forecast, place) = try await weather.forecast(city: city)
+            text = builder.weather(forecast, period: period, place: place)
+        case .summary(let period):
+            text = await summary(period, builder: builder)
+        case .mail(let query): text = await MailStore.answer(query)
+        case .cannotWrite: text = MailQuery.cannotWrite
+        case .chats: text = await ChatStore.shared.tell()
+        case .createReminder(let title, let due, let hasTime):
+            guard !title.isEmpty else {
+                unfinishedRequest = question
+                return Reply(text: "¿Qué quieres que te recuerde?")
+            }
+            let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
+            planner.last = (.reminder, identifier)
+            if !hasTime { pendingReminder = (identifier, title, due) }
+            var warning = ""
+            if hasTime, let due { warning = await notify(identifier, title: title, at: due) }
+            text = builder.created(title: title, due: due, hasTime: hasTime) + warning
+        case .createEvent(let title, let start, let hasTime, let minutes):
+            text = try await planner.createEvent(title: title, start: start, hasTime: hasTime, minutes: minutes)
+        case .createAlarm(let title, let date, let days):
+            text = try await planner.createAlarm(title: title, at: date, days: days)
+        case .alarms: text = planner.listAlarms()
+        case .edit(let query, let change):
+            text = try await planner.change(query, change) ?? builder.notFound(query)
+        case .time: text = builder.currentTime()
+        case .date: text = builder.currentDate()
+        case .greeting: text = ReplyBuilder.greeting(for: question)
+        case .help: text = ReplyBuilder.help
+        case .acknowledgment: text = "Dime, ¿qué más necesitas?"
+        case .stop, .thanks:
+            isInConversation = false
+            text = ReplyBuilder.farewell(for: question)
+        case .question(let question):
+            let reply = try await OnlineAnswers.answer(question, after: lastSearch, facts: lessons)
+            lastSearch = Exchange(question: question, answer: reply.text)
+            return reply
+        }
+        return Reply(text: text)
     }
 
     /// Los últimos mensajes, solo para el modelo del propio dispositivo.

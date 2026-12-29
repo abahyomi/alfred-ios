@@ -20,6 +20,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 background
+                Section {
+                    NavigationLink { LessonsView(assistant: assistant) } label: {
+                        LabeledContent("Lo que he aprendido", value: assistant.lessons.count.formatted())
+                    }
+                }
                 sharing
                 internet
                 MailSettings()
