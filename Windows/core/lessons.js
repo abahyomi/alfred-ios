@@ -125,6 +125,19 @@ function lessonRequest(parser, text) {
   return isFact(parser, pieces, text, isRemembering) ? { type: 'fact', text: capital(join(pieces)), isSure: isRemembering } : null;
 }
 
+const corrections = ['me refiero a', 'me referia a', 'queria decir', 'quiero decir', 'lo que quiero es', 'lo que queria es', 'lo que queria era', 'te he pedido',
+  'te estoy pidiendo', 'te pregunto por', 'te preguntaba por', 'te he preguntado por'];
+
+/** "No, me refiero a mis citas": lo que la persona quería de verdad. Devuelve null si no está corrigiendo a Alfred. */
+function correctionIn(text) {
+  const pieces = toPieces(text);
+  while (pieces.length > 1 && drop(['no', 'que no', 'alfred', 'oye', 'eso no', 'perdona', 'yo', 'pero'], pieces));
+  if (!drop(corrections, pieces)) return null;
+  // "Que me digas la hora", pero no "qué hora es".
+  if (pieces.length > 1 && pieces[0].raw.toLowerCase() === 'que') pieces.shift();
+  return pieces.length ? imperative(pieces) : null;
+}
+
 /** "Mi madre se llama Ana": algo que es así siempre, y no una pregunta ni algo que recordar un día. */
 function isFact(parser, pieces, original, isRemembering) {
   const keys = keysOf(pieces);
@@ -381,6 +394,6 @@ function problemWith(steps) {
 }
 
 module.exports = {
-  lessonRequest, stepsOf, canBeTrigger, orderFor, factsFor, isAboutPerson, matches, replacedBy, describe, tell, tellRelated, learned, listLessons,
+  lessonRequest, correctionIn, stepsOf, canBeTrigger, orderFor, factsFor, isAboutPerson, matches, replacedBy, describe, tell, tellRelated, learned, listLessons,
   confirmForget, problemWith, UNKNOWN_FACT, HOW_TO,
 };

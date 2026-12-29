@@ -40,6 +40,7 @@ final class LessonsTests: XCTestCase {
             }
             XCTAssertEqual(lessons.steps(of: text), expected, text)
         }
+        for (text, value) in pairs("corrections") { XCTAssertEqual(lessons.correction(in: text), value as? String, text) }
         for text in json["badTriggers"] as! [String] { XCTAssertFalse(lessons.canBeTrigger(text), text) }
         for text in json["goodTriggers"] as! [String] { XCTAssertTrue(lessons.canBeTrigger(text), text) }
     }
@@ -82,9 +83,28 @@ final class LessonsTests: XCTestCase {
         XCTAssertEqual(command(.time), .time)
         XCTAssertEqual(command(.date), .date)
         if case .mail = command(.mail) {} else { XCTFail("correo") }
+        guard case .edit(let gone, .delete) = command(.delete, "dentista") else { return XCTFail("borrar") }
+        XCTAssertEqual(gone.text, "dentista")
+        guard case .edit(let moved, .move("a las seis")) = command(.change, "médico", when: "a las seis") else { return XCTFail("cambiar") }
+        XCTAssertEqual(moved.text, "médico")
+        guard case .edit(_, .move("mañana a las seis")) = command(.change, "médico", when: "mañana a las seis") else { return XCTFail("cambiar de día") }
+        guard case .edit(let done, .complete) = command(.complete, "comprar pan") else { return XCTFail("hecho") }
+        XCTAssertEqual(done.text, "comprar pan")
         // Lo que se guarda en una orden se vuelve a separar igual.
         let plan = [PlannedAction(kind: .weather, city: "Telde"), PlannedAction(kind: .events), PlannedAction(kind: .mail)]
         XCTAssertEqual(lessons.steps(of: plan.map(\.sentence).joined(separator: ", ")), plan.map { .ask($0.sentence) })
+    }
+
+    func testKnowsWhenInDoubt() {
+        let parser = CommandParser(now: Fixture.now, calendar: Fixture.calendar)
+        for text in ["¿Qué tareas tengo hoy?", "Eventos importantes", "¿Qué tiempo hace en Santa Cruz mañana?", "Resumen del día", "¿Qué hora es?", "Recuérdame comprar pan a las seis",
+                     "¿Quién pintó Las Meninas?", "Borra la cita del dentista", "Pon una alarma a las siete", "¿Qué tengo el viernes?"] {
+            XCTAssertTrue(parser.isCertain(parser.parse(text), for: text), text)
+        }
+        for text in ["Tengo médico mañana a las once", "¿Qué compromisos tengo hoy?", "¿Con quién he quedado hoy?", "Tengo que estar en pie a las siete", "¿Cómo pinta mi semana?",
+                     "al final no voy al dentista", "¿Cuándo tengo el médico?"] {
+            XCTAssertFalse(parser.isCertain(parser.parse(text), for: text), text)
+        }
     }
 
     func testShares() throws {

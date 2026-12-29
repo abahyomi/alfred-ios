@@ -209,6 +209,12 @@ public struct ReplyBuilder {
         return "He encontrado varios: \(items.prefix(4).map(short).joined(separator: "; ")).\(more) ¿Cuál?"
     }
 
+    /// La respuesta a "¿a qué hora era lo del médico?".
+    public func found(_ items: [Item]) -> String {
+        let more = items.count > 4 ? " Y \(items.count - 4) más." : ""
+        return "Tienes \(items.prefix(4).map(full).joined(separator: "; ")).\(more)"
+    }
+
     public func deleted(_ items: [Item]) -> String {
         guard let first = items.first, items.count == 1 else { return "Hecho. He borrado \(items.count) \(plural(items.first?.kind ?? .reminder))." }
         if first.title.isEmpty { return "Hecho. He borrado \(full(first))." }

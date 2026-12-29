@@ -119,6 +119,9 @@ final class ConversationTests: XCTestCase {
         capture("15-ajustes")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Listo"].tap()
+        ask("Cántame los minutos del reloj", expecting: ".+")
+        ask("No, me refiero a la hora", expecting: "(Son las|Es la) .*¿Quieres que lo recuerde para cuando digas «Cántame los minutos del reloj»")
+        ask("sí", expecting: "Aprendido. Cuando digas «Cántame los minutos del reloj»")
         ask("Olvida lo de mi madre", expecting: "¿Olvido que tu madre se llama Ana")
         ask("sí", expecting: "Olvidado")
     }

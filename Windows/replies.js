@@ -112,6 +112,12 @@ class Replies {
     if (!this.unfinishedRequest) {
       // Lo último es la propia frase.
       const before = this.shared.memory.messages.filter(({ author }) => author === 'person').at(-2)?.text;
+      const meant = before && lessons.correctionIn(question);
+      if (meant) {
+        const next = await this.answer(meant);
+        const offer = !this.isWaiting && !this.unfinishedRequest && !this.pendingWeather && this.teacher.offer(before, meant, parser);
+        return offer ? { ...next, text: `${next.text} ${offer}` } : next;
+      }
       const text = this.teacher.reply(question, before, parser);
       if (text) return { text };
       const steps = this.teacher.steps(question);

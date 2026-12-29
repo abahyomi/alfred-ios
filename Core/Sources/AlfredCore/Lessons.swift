@@ -150,6 +150,21 @@ public struct Lessons {
         return .fact(Self.capital(Self.join(pieces)), isSure: isRemembering)
     }
 
+    private static let corrections = [
+        "me refiero a", "me referia a", "queria decir", "quiero decir", "lo que quiero es", "lo que queria es", "lo que queria era", "te he pedido", "te estoy pidiendo",
+        "te pregunto por", "te preguntaba por", "te he preguntado por",
+    ]
+
+    /// "No, me refiero a mis citas": lo que la persona quería de verdad. Devuelve nil si no está corrigiendo a Alfred.
+    public func correction(in text: String) -> String? {
+        var pieces = Self.pieces(text)
+        while pieces.count > 1, Self.drop(["no", "que no", "alfred", "oye", "eso no", "perdona", "yo", "pero"], from: &pieces) {}
+        guard Self.drop(Self.corrections, from: &pieces) else { return nil }
+        // "Que me digas la hora", pero no "qué hora es".
+        if pieces.count > 1, pieces[0].raw.lowercased() == "que" { pieces.removeFirst() }
+        return pieces.isEmpty ? nil : Self.imperative(pieces)
+    }
+
     /// "Mi madre se llama Ana": algo que es así siempre, y no una pregunta ni algo que recordar un día.
     private func isFact(_ pieces: [Piece], original: String, isRemembering: Bool) -> Bool {
         let keys = pieces.map(\.key)

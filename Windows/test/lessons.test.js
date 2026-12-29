@@ -17,6 +17,7 @@ test('entiende lo que se le enseña igual que la app de iPhone', () => {
   for (const [text, expected] of phrases.requests) equal(lessons.lessonRequest(parser, text), expected, text);
   for (const text of phrases.others) equal(lessons.lessonRequest(parser, text), null, text);
   for (const [text, expected] of phrases.steps) equal(lessons.stepsOf(parser, text), expected, text);
+  for (const [text, expected] of phrases.corrections) equal(lessons.correctionIn(text), expected, text);
   for (const text of phrases.badTriggers) ok(!lessons.canBeTrigger(parser, text), text);
   ok(CommandParser.seemsUnfinished('Cuando diga modo trabajo'));
   for (const text of phrases.goodTriggers) ok(lessons.canBeTrigger(parser, text), text);
@@ -70,6 +71,12 @@ test('aprende, usa, comparte y olvida', async (t) => {
   // Un paso que deja algo a medias no se traga el siguiente.
   await say('Cuando diga modo compra, recuérdame comprar pan y dime la hora');
   match(await say('modo compra'), /Comprar pan.*Te recordaré «Comprar pan».*Son las 10:30/);
+
+  // Corregirle también le enseña.
+  equal(await say('Cántame los minutos'), 'De internet.');
+  equal(await say('No, me refiero a la hora'), 'Son las 10:30. ¿Quieres que lo recuerde para cuando digas «Cántame los minutos»?');
+  match(await say('sí'), /^Aprendido/);
+  equal(await say('Cántame los minutos'), 'Son las 10:30.');
 
   const other = open('dos');
   other.shared.refresh();

@@ -37,6 +37,10 @@ class Teacher {
       for (const lesson of waiting.lessons) this.forget(lesson);
       return 'Olvidado.';
     }
+    if (waiting.type === 'remember') {
+      if (answer === null) return null;
+      return answer ? this.learnOrder(waiting.trigger, waiting.action, parser) : 'Vale, solo por esta vez.';
+    }
     if (answer === false || parser.parse(text).type === 'stop') return 'Vale, lo dejo como está.';
     // «Que me digas la hora» se entiende igual que dicho de una vez.
     const request = lessons.lessonRequest(parser, `cuando diga ${waiting.trigger}, ${text}`);
@@ -68,6 +72,13 @@ class Teacher {
       }
       default: return null;
     }
+  }
+
+  /** Tras corregirle, pregunta si lo recuerda. Devuelve null si no es algo que se pueda aprender. */
+  offer(trigger, action, parser) {
+    if (!lessons.canBeTrigger(parser, trigger) || lessons.correctionIn(trigger) || parser.parse(action).type === 'question'
+      || lessons.problemWith(lessons.stepsOf(parser, action))) return null;
+    return this.ask(`¿Quieres que lo recuerde para cuando digas «${trigger}»?`, { type: 'remember', trigger, action });
   }
 
   confirm(found) { return this.ask(lessons.confirmForget(found), { type: 'forget', lessons: found }); }

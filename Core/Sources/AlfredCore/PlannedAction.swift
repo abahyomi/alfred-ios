@@ -4,6 +4,8 @@ import Foundation
 public struct PlannedAction: Equatable, Sendable {
     public enum Kind: Sendable {
         case reminder, newEvent, alarm, alarms, tasks, events, agenda, weather, mail, chats, time, date
+        /// Sobre algo ya apuntado. Borrar siempre pregunta antes.
+        case delete, change, complete
     }
 
     public let kind: Kind
@@ -32,6 +34,9 @@ public struct PlannedAction: Equatable, Sendable {
         case .chats: "mis mensajes de WhatsApp"
         case .time: "qué hora es"
         case .date: "qué día es hoy"
+        case .delete: "borra \(what)"
+        case .change: "cambia \(what) \(["a", "al", "para"].contains(when.split(separator: " ").first.map { $0.lowercased() } ?? "a") ? "" : "a") \(when)"
+        case .complete: "marca \(what) como hecho"
         }
         return words.split(separator: " ").joined(separator: " ")
     }

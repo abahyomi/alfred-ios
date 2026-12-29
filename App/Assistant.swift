@@ -92,6 +92,8 @@ final class Assistant {
     private var timeLimit: Task<Void, Never>?
     /// Un «recuérdame» al que le falta el qué.
     private var unfinishedRequest: String?
+    /// Lo que se ha hecho en esta respuesta, por si la persona quiere que lo recuerde.
+    private var requests: [String] = []
     /// Para entender «¿y mañana?».
     private var lastCommand: Command?
     /// Lo último que se buscó en internet. Las tareas y los eventos no se guardan aquí porque no deben salir del dispositivo.
@@ -544,6 +546,13 @@ final class Assistant {
             if let text = await teacher.answer(question) { return Reply(text: text) }
             if unfinishedRequest == nil {
                 let before = messages.dropLast().last { $0.author == .person }?.text
+                if let before, let meant = Lessons().correction(in: question) {
+                    requests = []
+                    let next = await reply(to: meant)
+                    guard !planner.isWaiting, !teacher.isWaiting, pendingReminder == nil, unfinishedRequest == nil,
+                          let offer = teacher.offer(trigger: before, requests: requests) else { return next }
+                    return Reply(text: "\(next.text) \(offer)", sources: next.sources, offersSearch: next.offersSearch)
+                }
                 if let text = await teacher.reply(to: question, before: before) { return Reply(text: text) }
                 if let steps = teacher.steps(for: question) { return await run(steps) }
             }
@@ -561,27 +570,30 @@ final class Assistant {
                 // «Cambia dólares a euros» no habla de nada apuntado.
                 command = .question(question)
             }
-            // Las reglas son inmediatas; el modelo solo interviene si no reconocen la frase.
-            if case .question = command {
-                let known = Lessons.facts(for: question, in: lessons)
-                if !known.answers.isEmpty { return Reply(text: Lessons.tell(known.answers)) }
-                if !CommandParser.isClearQuestion(question) {
-                    switch await Interpreter.meaning(of: question, context: recentMessages, facts: lessons) {
-                    case .requests(let sentences):
-                        let commands = sentences.map { CommandParser().parse($0) }.filter { if case .question = $0 { false } else { true } }
-                        if commands.count > 1 { return await run(sentences.map { .ask($0) }) }
-                        if let only = commands.first { command = only }
-                    case .fact(let fact): return Reply(text: teacher.learn(fact: fact))
-                    case .chat:
-                        if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch, facts: lessons) { return Reply(text: text) }
-                    case .unable: return Reply(text: "Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. \(Lessons.howTo)")
-                    case .question, nil: break
+            let known = Lessons.facts(for: question, in: lessons)
+            if case .question = command, !known.answers.isEmpty { return Reply(text: Lessons.tell(known.answers)) }
+            // Las reglas son inmediatas, pero solo valen si no hay duda. Si la hay, decide el modelo por el sentido y lo hablado.
+            if !CommandParser().isCertain(command, for: question) {
+                switch await Interpreter.meaning(of: question, context: recentMessages, search: lastSearch, facts: lessons) {
+                case .requests(let sentences):
+                    let useful = sentences.filter { if case .question = CommandParser().parse($0) { false } else { true } }
+                    if useful.count > 1 { return await run(useful.map { .ask($0) }) }
+                    if let only = useful.first {
+                        question = only
+                        command = CommandParser().parse(only)
                     }
+                case .find(let what): return Reply(text: try await planner.find(what))
+                case .fact(let fact): return Reply(text: teacher.learn(fact: fact))
+                case .chat:
+                    if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch, facts: lessons) { return Reply(text: text) }
+                case .unable: return Reply(text: "Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. \(Lessons.howTo)")
+                case .question(let whole): command = .question(whole)
+                case nil: break
                 }
-                if case .question = command {
-                    if !known.related.isEmpty { return Reply(text: Lessons.tellRelated(known.related)) }
-                    if Lessons.isAboutPerson(question) { return Reply(text: Lessons.unknownFact) }
-                }
+            }
+            if case .question = command {
+                if !known.related.isEmpty { return Reply(text: Lessons.tellRelated(known.related)) }
+                if Lessons.isAboutPerson(question) { return Reply(text: Lessons.unknownFact) }
             }
             return try await carryOut(command, question: question)
         } catch {
@@ -616,6 +628,7 @@ final class Assistant {
         let builder = ReplyBuilder()
         let text: String
         lastCommand = command
+        requests.append(question)
         switch command {
         case .tasks(let period):
             text = builder.tasks(try await agenda.tasks(), period: period)
@@ -665,7 +678,7 @@ final class Assistant {
 
     /// Los últimos mensajes, solo para el modelo del propio dispositivo.
     private var recentMessages: String {
-        messages.dropLast().suffix(4)
+        messages.dropLast().suffix(6)
             .map { "\($0.author == .person ? "Persona" : "Alfred"): \($0.text.prefix(200))" }
             .joined(separator: "\n")
     }

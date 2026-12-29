@@ -9,6 +9,8 @@ final class Teacher {
         case forget([Lesson])
         /// Falta decir qué hay que hacer.
         case action(trigger: String)
+        /// Si recuerda lo que la persona quería decir.
+        case remember(trigger: String, action: String)
     }
 
     /// Lo aprendido en todos los dispositivos.
@@ -49,6 +51,9 @@ final class Teacher {
                 save(item)
             }
             return "Olvidado."
+        case .remember(let trigger, let action):
+            guard let answer = CommandParser.answer(in: text) else { return nil }
+            return answer ? await learn(trigger: trigger, action: action) : "Vale, solo por esta vez."
         case .action(let trigger):
             if CommandParser.answer(in: text) == false || CommandParser().parse(text) == .stop { return "Vale, lo dejo como está." }
             // «Que me digas la hora» se entiende igual que dicho de una vez.
@@ -78,6 +83,15 @@ final class Teacher {
             guard !found.isEmpty else { return what.isEmpty ? "Dime qué quieres que olvide." : "No he aprendido nada sobre eso." }
             return ask(Lessons.confirmForget(found), .forget(found))
         }
+    }
+
+    /// Tras corregirle, pregunta si lo recuerda. Devuelve nil si no es algo que se pueda aprender.
+    func offer(trigger: String, requests: [String]) -> String? {
+        guard !requests.isEmpty, Lessons().canBeTrigger(trigger), Lessons().correction(in: trigger) == nil,
+              requests.allSatisfy({ if case .question = CommandParser().parse($0) { false } else { true } }) else { return nil }
+        let action = requests.joined(separator: ", ")
+        guard Lessons.problem(with: Lessons().steps(of: action)) == nil else { return nil }
+        return ask("¿Quieres que lo recuerde para cuando digas «\(trigger)»?", .remember(trigger: trigger, action: action))
     }
 
     func learn(fact: String) -> String {

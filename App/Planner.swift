@@ -75,6 +75,15 @@ final class Planner {
 
     func listAlarms() -> String { ReplyBuilder().alarms(alarmItems) }
 
+    /// «¿A qué hora era lo del médico?»
+    func find(_ text: String) async throws -> String {
+        let query = ItemQuery(text: text)
+        let found = CommandParser().matches(query, in: try await items(of: nil))
+        guard let first = found.first else { return ReplyBuilder().notFound(query) }
+        if found.count == 1 { last = (first.kind, first.id) }
+        return ReplyBuilder().found(found)
+    }
+
     // MARK: - Cambiar y borrar
 
     /// Devuelve nil si la frase no hablaba de nada apuntado: «cambia dólares a euros».

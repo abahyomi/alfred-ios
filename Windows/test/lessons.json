@@ -43,6 +43,8 @@
   ["enciende la luz del salón", [["unknown", "enciende la luz del salón"]]],
   ["borra todas las alarmas", [["forbidden", "borra todas las alarmas"]]]
  ],
+ "corrections": [["No, me refiero a mis citas", "mis citas"], ["me refería a qué tiempo hace", "qué tiempo hace"], ["No, quiero decir que me digas la hora", "dime la hora"],
+  ["¿Qué tiempo hace?", null], ["no", null]],
  "badTriggers": ["sí", "no", "para", "gracias", "vale", "adiós", "qué has aprendido"],
  "goodTriggers": ["modo trabajo", "buenos días", "me voy a dormir", "qué hora es"],
  "facts": ["Mi madre se llama Ana", "Me llamo Aimar", "Mi cumpleaños es el 5 de mayo", "Vivo en Telde", "La clave del wifi es pepito", "Me gusta el café", "Me gusta correr", "Mi trabajo es de tarde"],
