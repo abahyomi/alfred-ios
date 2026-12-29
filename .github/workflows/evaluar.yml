@@ -1,0 +1,67 @@
+name: Evaluar modelos
+
+# Compara modelos pequeños y gratuitos para los dispositivos que no tienen la inteligencia de Apple.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["evaluacion/**", ".github/workflows/evaluar.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evaluar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        modelo:
+          - Qwen3-0.6B-GGUF
+          - Qwen3-1.7B-GGUF
+          - Qwen3.5-0.8B-GGUF
+          - Qwen3.5-2B-GGUF
+          - gemma-3-1b-it-GGUF
+          - gemma-4-E2B-it-GGUF
+          - LFM2.5-1.2B-Instruct-GGUF
+    steps:
+      - uses: actions/checkout@v7
+      - name: Preparar llama.cpp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir motor
+          gh release view -R ggml-org/llama.cpp --json assets --jq '.assets[].name' | grep -E 'bin-ubuntu-x64\.(zip|tar\.gz)$' | head -1 > nombre
+          gh release download -R ggml-org/llama.cpp -p "$(cat nombre)"
+          case "$(cat nombre)" in *.zip) unzip -q "$(cat nombre)" -d motor ;; *) tar xzf "$(cat nombre)" -C motor ;; esac
+      - name: Evaluar
+        run: |
+          servidor=$(find motor -name llama-server -type f | head -1)
+          chmod +x "$servidor"
+          LD_LIBRARY_PATH=$(dirname "$servidor") "$servidor" -hf "unsloth/${{ matrix.modelo }}:Q4_K_M" --no-mmproj --jinja -c 4096 -np 1 --port 8080 > servidor.txt 2>&1 &
+          for _ in $(seq 180); do curl -sf http://127.0.0.1:8080/health > /dev/null && break; sleep 3; done
+          curl -sf http://127.0.0.1:8080/health || { tail -5 servidor.txt | sed 's/^/::error::/'; exit 1; }
+          python3 evaluacion/evaluar.py "${{ matrix.modelo }}" resultados
+          echo "::notice::${{ matrix.modelo }}: $(grep VmHWM "/proc/$(pgrep llama-server | head -1)/status" | tr -s '\t ' ' ') de memoria, $(du -shL ~/.cache/llama.cpp ~/.cache/huggingface 2>/dev/null | cut -f1 | tr '\n' ' ')en disco"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.modelo }}
+          path: resultados
+
+  publicar:
+    needs: modelo
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: resultados
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./publicar.sh resultados evaluacion-modelos
