@@ -175,7 +175,7 @@ final class ConversationTests: XCTestCase {
 
     /// Con el oído propio: responde a su nombre con la app fuera de la pantalla.
     func testAnswersInBackground() {
-        app.launchEnvironment["SONIDO_SIMULADO"] = "20:Alfred, ¿qué hora es?|12:¿Qué día es hoy?|12:chao|8:Alfred, recuérdame comprar pan mañana a las cinco"
+        app.launchEnvironment["SONIDO_SIMULADO"] = "6:Alfred, ¿qué hora es?|12:¿Qué día es hoy?|12:chao|8:Alfred, recuérdame comprar pan mañana a las cinco"
         app.launchEnvironment["SIN_MOVIMIENTO"] = "1"
         app.launchEnvironment["VOZ_ESTRICTA"] = "1"
         app.launch()

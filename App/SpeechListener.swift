@@ -347,7 +347,9 @@ final class SpeechListener {
         hasSimulatedSound = true
         feed.ignoresMicrophone = true
         let feed = feed
-        Task.detached {
+        Task.detached { [weak self] in
+            // El oído propio solo escucha con la app fuera de la pantalla: antes, la primera frase se perdería.
+            while await self?.isInBackground == false { try? await Task.sleep(for: .seconds(1)) }
             for line in script.components(separatedBy: "|") {
                 let parts = line.split(separator: ":", maxSplits: 1).map(String.init)
                 guard parts.count == 2, let wait = Double(parts[0]),
