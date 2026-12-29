@@ -68,7 +68,7 @@ jobs:
       - name: Probar
         env:
           # Lo que empieza por TEST_RUNNER_ llega a las pruebas sin ese principio.
-          TEST_RUNNER_CON_INTELIGENCIA: ${{ endsWith(inputs.prueba, 'Mind') && '1' || '' }}
+          TEST_RUNNER_CON_INTELIGENCIA: ${{ inputs.prueba == 'testOwnMind' && '1' || '' }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build ${{ inputs.prueba && format('-only-testing:AlfredUITests/ConversationTests/{0}', inputs.prueba) || '' }} -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt

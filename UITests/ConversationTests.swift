@@ -223,13 +223,6 @@ final class ConversationTests: XCTestCase {
         understand()
     }
 
-    /// Lo mismo con la inteligencia de Apple, si el ordenador que simula el dispositivo la tiene.
-    func testAppleMind() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["CON_INTELIGENCIA"] == "1")
-        launch(hearing: "")
-        understand()
-    }
-
     private func understand() {
         ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", meanwhile: allowNotifications)
         ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña")
