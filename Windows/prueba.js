@@ -115,7 +115,7 @@ function record(phrases) {
     await say('Al final no ceno con Ana', '¿Borro el evento «Cena con Ana»', 40_000);
     await say('No', 'no borro nada');
     await say('Hoy ha sido un día horrible', /\S/, 60_000);
-    await say('¿Me da tiempo a ir al gimnasio mañana antes de la cena?', /\S/, 90_000);
+    await say('¿Me da tiempo a ir al gimnasio mañana antes de la cena?', /gimnasio/, 90_000);
     await capture('11-entiende');
     await page.waitForTimeout(8000);
     assert.match(fs.readFileSync(path.join(data, 'ajustes.json'), 'utf8'), /Beber agua\|/);
