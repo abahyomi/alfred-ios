@@ -13,7 +13,7 @@ enum Interpreter {
     static func meaning(of text: String, context: String, search: Exchange? = nil, facts: [Lesson]) async -> Meaning? {
         let found = search.map { "\($0.question) \($0.answer)" } ?? ""
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability {
+        if #available(iOS 26.0, *), hasApple {
             let rules = """
                 Interpretas lo que una persona le dice en español a Alfred, su asistente de voz. No respondes: eliges qué quiere que haga. \
                 Guíate por el sentido y por la conversación anterior, no por las palabras exactas: cada persona llama a las cosas a su manera. \
@@ -66,9 +66,18 @@ enum Interpreter {
     /// Carga el modelo mientras la persona habla, para que conteste antes.
     static func prepare() {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return LanguageModelSession().prewarm() }
+        if #available(iOS 26.0, *), hasApple { return LanguageModelSession().prewarm() }
         #endif
         Task { @MainActor in OwnMind.shared.prepare() }
+    }
+
+    /// La inteligencia de Apple está lista para usarse. Las pruebas pueden apagarla.
+    static var hasApple: Bool {
+        #if canImport(FoundationModels)
+        guard ProcessInfo.processInfo.environment["SIN_APPLE"] == nil else { return false }
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
+        #endif
+        return false
     }
 
     /// Este dispositivo no puede tener la inteligencia de Apple, ni encendiéndola.
@@ -76,8 +85,7 @@ enum Interpreter {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             #if targetEnvironment(simulator)
-            if case .available = SystemLanguageModel.default.availability { return false }
-            return true
+            return !hasApple
             #else
             if case .unavailable(.deviceNotEligible) = SystemLanguageModel.default.availability { return true }
             return false

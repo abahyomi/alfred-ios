@@ -207,6 +207,7 @@ final class ConversationTests: XCTestCase {
     /// Descarga la inteligencia propia y entiende frases que las reglas no saben. Solo se lanza a propósito: ocupa más de un giga.
     func testOwnMind() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["CON_INTELIGENCIA"] == "1")
+        app.launchEnvironment["SIN_APPLE"] = "1"
         launch(hearing: "")
         app.buttons["Ajustes"].tap()
         let download = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Descargar'")).firstMatch
@@ -219,9 +220,22 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(isReady)
         app.buttons["Listo"].tap()
         sleep(60)
+        understand()
+    }
+
+    /// Lo mismo con la inteligencia de Apple, si el ordenador que simula el dispositivo la tiene.
+    func testAppleMind() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["CON_INTELIGENCIA"] == "1")
+        launch(hearing: "")
+        understand()
+    }
+
+    private func understand() {
         ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", meanwhile: allowNotifications)
         ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña")
         ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}")
+        capture("16-charla")
+        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: "[^?]{40,}")
         sleep(30)
         capture("16-entiende")
     }
