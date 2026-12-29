@@ -1,0 +1,291 @@
+'use strict';
+const { app, BrowserWindow, Tray, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, net, powerMonitor, safeStorage, session, shell, utilityProcess } = require('electron');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { Assistant } = require('./assistant');
+const { Listener } = require('./listener');
+const { Notices } = require('./notices');
+const { Online } = require('./online');
+const { Replies } = require('./replies');
+const { SharedFolder } = require('./shared-folder');
+
+const SHORTCUT = 'Control+Shift+Space';
+const isHiddenStart = process.argv.includes('--oculto');
+const models = app.isPackaged ? path.join(process.resourcesPath, 'modelos') : path.join(__dirname, 'modelos');
+const icon = path.join(__dirname, 'icono.png');
+
+app.setAppUserModelId('com.alfred.asistente');
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(start);
+
+/** Los ajustes de este ordenador. No se comparten. */
+class Settings {
+  constructor(file) {
+    this.file = file;
+    try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; }
+  }
+  get(key) { return this.data[key]; }
+  set(key, value) {
+    this.data[key] = value;
+    fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(this.data, null, 1));
+    fs.renameSync(`${this.file}.tmp`, this.file);
+  }
+
+  get city() { return this.get('city') ?? null; }
+  set city(value) { this.set('city', value); }
+
+  /** La clave de Exa, cifrada con la cuenta de Windows. */
+  get exaKey() {
+    const saved = this.get('exaKey');
+    try { return saved ? safeStorage.decryptString(Buffer.from(saved, 'base64')) : null; } catch { return null; }
+  }
+  set exaKey(value) { this.set('exaKey', value ? safeStorage.encryptString(value).toString('base64') : null); }
+}
+
+/** Habla frase a frase: la siguiente se prepara mientras suena la actual. */
+class Speaker {
+  waiting = new Map();
+  constructor(engine, show) { Object.assign(this, { engine, show }); }
+
+  synthesize(sentence) {
+    if (!this.engine.isReady) return Promise.resolve(null);
+    const id = randomUUID();
+    this.engine.send({ type: 'speak', id, sentence });
+    return new Promise((resolve) => this.waiting.set(id, resolve));
+  }
+
+  async say(sentences, isCurrent) {
+    let next = sentences.length ? this.synthesize(sentences[0]) : null;
+    for (let index = 0; index < sentences.length; index++) {
+      const clip = await next;
+      if (!isCurrent()) return;
+      next = index + 1 < sentences.length ? this.synthesize(sentences[index + 1]) : null;
+      if (!clip?.samples) continue;
+      const id = randomUUID();
+      const { samples, sampleRate, mouth } = clip;
+      this.show('play', { id, samples, sampleRate, mouth });
+      // Si la ventana no contesta, no se queda esperando para siempre.
+      const longest = setTimeout(() => this.settle(id), samples.length / sampleRate * 1000 + 3000);
+      await new Promise((resolve) => this.waiting.set(id, resolve));
+      clearTimeout(longest);
+      if (!isCurrent()) return;
+    }
+  }
+
+  settle(id, value = null) {
+    this.waiting.get(id)?.(value);
+    this.waiting.delete(id);
+  }
+
+  stop() {
+    this.show('stop');
+    for (const id of [...this.waiting.keys()]) this.settle(id);
+  }
+}
+
+/** El proceso del oído y la voz. Si se cae, se levanta otra vez. */
+class Engine {
+  isReady = false;
+  failures = 0;
+  constructor(onMessage, onReady) {
+    Object.assign(this, { onMessage, onReady });
+    this.launch();
+  }
+
+  launch() {
+    this.child = utilityProcess.fork(path.join(__dirname, 'engine.js'), [models], { serviceName: 'Voz de Alfred' });
+    this.child.on('message', (message) => {
+      if (message.type === 'ready') {
+        this.isReady = true;
+        this.onReady(true);
+      } else this.onMessage(message);
+    });
+    this.child.once('exit', () => {
+      this.isReady = false;
+      if (this.isClosing) return;
+      this.onReady(false);
+      if (++this.failures < 4) setTimeout(() => this.launch(), 2000 * this.failures);
+    });
+  }
+
+  send(message) { if (this.isReady) this.child.postMessage(message); }
+  close() {
+    this.isClosing = true;
+    this.child.kill();
+  }
+}
+
+function start() {
+  const data = app.getPath('userData');
+  fs.mkdirSync(data, { recursive: true });
+  const settings = new Settings(path.join(data, 'ajustes.json'));
+  if (!settings.get('device')) settings.set('device', randomUUID());
+
+  // La carpeta compartida puede traer noticias antes de que exista la ventana.
+  let window = null;
+  let isPainting = false;
+  let isQuitting = false;
+  let microphone = { isOpen: false, problem: null };
+  const show = (channel, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, value); };
+  const open = () => {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  };
+
+  const shared = new SharedFolder({
+    device: { id: settings.get('device'), name: os.hostname(), kind: 'windows' },
+    localFile: path.join(data, 'memoria.json'), chosen: settings.get('folder') ?? null, onChange: () => paint(),
+  });
+  const online = new Online((url, options) => net.fetch(url, options));
+  const replies = new Replies({ shared, online, settings });
+
+  const engine = new Engine((message) => {
+    if (message.type === 'heard') listener.heard(message);
+    else if (message.type === 'flushed') listener.flushed(message);
+    else if (message.type === 'spoken') speaker.settle(message.id, message);
+  }, () => updateListening());
+  const speaker = new Speaker(engine, show);
+  const listener = new Listener((message) => engine.send(message));
+  const assistant = new Assistant({
+    listener, speaker, replies, shared, listensForName: settings.get('listensForName') ?? true, onChange: () => paint(),
+    onCalled: () => { if (!window.isVisible() || window.isMinimized()) window.showInactive(); },
+  });
+  const updateListening = () => {
+    const problem = !engine.isReady ? (engine.failures ? 'El oído y la voz de Alfred no funcionan. Puedes escribirme.' : 'Preparando la voz…') : microphone.problem;
+    assistant.setCanListen(engine.isReady && microphone.isOpen, problem);
+  };
+
+  /** Junta los cambios seguidos en un solo repintado. */
+  function paint() {
+    if (isPainting || !window) return;
+    isPainting = true;
+    setImmediate(() => {
+      isPainting = false;
+      show('state', view());
+    });
+  }
+  const view = () => ({
+    state: assistant.state, partialText: assistant.partialText, isAwaitingName: assistant.isAwaitingName, notice: assistant.notice,
+    listensForName: assistant.listensForName, offersSearch: assistant.offersSearch,
+    messages: shared.memory.messages.map(({ id, author, text, sources, device }) => ({
+      id, author, text, sources, from: device.id === settings.get('device') ? null : device.name })),
+    settings: {
+      hasKey: Boolean(settings.exaKey), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
+      shortcut: globalShortcut.isRegistered(SHORTCUT), version: app.getVersion(), sharing: shared.status,
+    },
+  });
+
+  // MARK: Ventana
+
+  session.defaultSession.setPermissionRequestHandler((contents, permission, answer, details) => {
+    answer(permission === 'media' && details.mediaTypes?.every((type) => type === 'audio'));
+  });
+  window = new BrowserWindow({
+    width: 1000, height: 760, minWidth: 380, minHeight: 560, show: false, title: 'Alfred', icon, autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#ffffff',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required' },
+  });
+  window.removeMenu();
+  window.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  window.once('ready-to-show', () => { if (!isHiddenStart) window.show(); });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.webContents.on('render-process-gone', () => window.reload());
+  // Al cerrar la ventana, Alfred sigue junto al reloj para poder avisar.
+  window.on('close', (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    window.hide();
+    if (settings.get('explainedTray')) return;
+    settings.set('explainedTray', true);
+    notify('Alfred sigue aquí, junto al reloj', 'Así puede avisarte y oír su nombre. Para cerrarlo del todo, haz clic derecho en su icono.');
+  });
+
+  // MARK: Junto al reloj
+
+  const notices = new Set();
+  function notify(title, body) {
+    const notice = new Notification({ title, body, icon });
+    // Sin guardarla, la notificación podría desaparecer antes de que se pulse.
+    notices.add(notice);
+    notice.on('click', open);
+    for (const event of ['click', 'close', 'failed']) notice.on(event, () => notices.delete(notice));
+    notice.show();
+  }
+  const tray = new Tray(icon);
+  tray.setToolTip('Alfred');
+  tray.on('click', open);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir Alfred', click: open },
+    { label: 'Hablar', click: () => { open(); assistant.listenNow(); } },
+    { type: 'separator' },
+    { label: 'Salir', click: () => app.quit() },
+  ]));
+  const alarms = new Notices({ shared, settings, show: (title) => notify(title) });
+  globalShortcut.register(SHORTCUT, () => { open(); assistant.listenNow(); });
+  if (settings.get('hasRun') === undefined && app.isPackaged) {
+    // Sin arrancar con Windows no podría avisar de los recordatorios. Se quita en los ajustes.
+    app.setLoginItemSettings({ openAtLogin: true, args: ['--oculto'] });
+    settings.set('hasRun', true);
+  }
+
+  // MARK: Lo que pide la pantalla
+
+  const actions = {
+    ready: () => paint(),
+    toggle: () => assistant.toggleMicrophone(),
+    send: (text) => assistant.send(String(text)),
+    listensForName: (value) => {
+      settings.set('listensForName', value === true);
+      assistant.setListensForName(value === true);
+    },
+    microphone: (value) => {
+      microphone = { isOpen: value.isOpen === true, problem: value.problem ?? null };
+      updateListening();
+    },
+    audio: (samples) => { if (listener.mode !== 'off') engine.send({ type: 'audio', samples }); },
+    played: (id) => speaker.settle(id),
+    clear: () => { shared.own.clearMessages(); paint(); },
+    opensAtLogin: (value) => { app.setLoginItemSettings({ openAtLogin: value === true, args: ['--oculto'] }); paint(); },
+  };
+  for (const [name, action] of Object.entries(actions)) ipcMain.on(name, (event, value) => action(value));
+  ipcMain.handle('saveKey', async (event, key) => {
+    const text = String(key).trim();
+    const problem = text ? await online.keyProblem(text) : null;
+    if (!problem) settings.exaKey = text;
+    paint();
+    return problem;
+  });
+  ipcMain.handle('saveCity', async (event, name) => {
+    try {
+      settings.city = String(name).trim() ? await online.city(String(name).trim()) : null;
+      return null;
+    } catch (error) {
+      return error.message;
+    } finally { paint(); }
+  });
+  ipcMain.handle('chooseFolder', async () => {
+    const { filePaths: [folder] } = await dialog.showOpenDialog(window, { title: 'Elige la carpeta compartida', properties: ['openDirectory'], defaultPath: shared.folder ?? os.homedir() });
+    if (!folder) return;
+    settings.set('folder', folder);
+    shared.choose(folder);
+    paint();
+  });
+
+  powerMonitor.on('resume', () => shared.refresh());
+  app.on('second-instance', open);
+  app.on('before-quit', () => { isQuitting = true; });
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    alarms.close();
+    shared.close();
+    engine.close();
+  });
+}

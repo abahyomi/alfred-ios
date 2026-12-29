@@ -1,0 +1,245 @@
+import Foundation
+
+/// La memoria que comparten los dispositivos. El formato está explicado en MEMORIA.md y lo lee también Windows/core/memory.js.
+/// Cada dispositivo escribe solo su documento y lee los de los demás: así nunca hay dos escribiendo el mismo archivo.
+public struct SharedDocument: Codable, Equatable, Sendable {
+    public static let currentFormat = 1
+    static let keptMessages = 200
+
+    public struct Device: Codable, Equatable, Sendable {
+        public let id: String
+        public let name: String
+        public let kind: String
+
+        public init(id: String, name: String, kind: String) {
+            self.id = id
+            self.name = name
+            self.kind = kind
+        }
+
+        public var isApple: Bool { kind == "iphone" || kind == "ipad" }
+    }
+
+    public struct Message: Codable, Equatable, Sendable {
+        public enum Author: String, Codable, Sendable { case person, assistant }
+
+        public let id: String
+        public let author: Author
+        public let text: String
+        public let at: Date
+        public let sources: [Source]?
+
+        public init(id: String, author: Author, text: String, at: Date, sources: [Source]) {
+            self.id = id
+            self.author = author
+            self.text = text
+            self.at = at
+            self.sources = sources
+        }
+    }
+
+    /// Un recordatorio pedido a Alfred en un ordenador.
+    public struct Reminder: Codable, Equatable, Sendable {
+        public let id: String
+        public var title: String
+        public var due: Date?
+        public var hasTime: Bool
+        public var isDone: Bool
+        public var changedAt: Date
+
+        public init(id: String, title: String, due: Date?, hasTime: Bool, isDone: Bool, changedAt: Date) {
+            self.id = id
+            self.title = title
+            self.due = due
+            self.hasTime = hasTime
+            self.isDone = isDone
+            self.changedAt = changedAt
+        }
+
+        /// Recordatorios guarda la hora sin segundos.
+        func saysTheSame(as other: Reminder) -> Bool {
+            let isSameDate = switch (due, other.due) {
+            case (nil, nil): true
+            case (let one?, let two?): abs(one.timeIntervalSince(two)) < 60
+            default: false
+            }
+            return title == other.title && isSameDate && hasTime == other.hasTime && isDone == other.isDone
+        }
+    }
+
+    /// Lo que el iPhone o el iPad ven en Calendario y Recordatorios, para que lo sepan los ordenadores.
+    public struct Agenda: Codable, Equatable, Sendable {
+        public struct Event: Codable, Equatable, Sendable {
+            public let title: String
+            public let start: Date
+            public let end: Date
+            public let isAllDay: Bool
+            public let isImportant: Bool
+
+            public init(title: String, start: Date, end: Date, isAllDay: Bool, isImportant: Bool) {
+                self.title = title
+                self.start = start
+                self.end = end
+                self.isAllDay = isAllDay
+                self.isImportant = isImportant
+            }
+        }
+
+        public struct Task: Codable, Equatable, Sendable {
+            public let id: String
+            public let title: String
+            public let due: Date?
+            public let hasTime: Bool
+
+            public init(id: String, title: String, due: Date?, hasTime: Bool) {
+                self.id = id
+                self.title = title
+                self.due = due
+                self.hasTime = hasTime
+            }
+        }
+
+        public var readAt: Date
+        public let events: [Event]
+        public let tasks: [Task]
+
+        public init(readAt: Date, events: [Event], tasks: [Task]) {
+            self.readAt = readAt
+            self.events = events
+            self.tasks = tasks
+        }
+    }
+
+    public var format = SharedDocument.currentFormat
+    public let device: Device
+    public private(set) var updatedAt = Date(timeIntervalSince1970: 0)
+    public private(set) var clearedAt: Date?
+    public private(set) var messages: [Message] = []
+    public private(set) var reminders: [Reminder] = []
+    public private(set) var agenda: Agenda?
+
+    public init(device: Device) { self.device = device }
+
+    // MARK: - Leer y escribir
+
+    /// Devuelve nil si no es de Alfred o si iCloud aún no lo ha bajado entero.
+    public init?(data: Data) {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let document = try? decoder.decode(SharedDocument.self, from: data),
+              document.format == Self.currentFormat, !document.device.id.isEmpty else { return nil }
+        self = document
+    }
+
+    public var data: Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(self)) ?? Data()
+    }
+
+    // MARK: - Cambios de este dispositivo
+
+    public mutating func add(_ message: Message, now: Date = Date()) {
+        messages = Array((messages + [message]).suffix(Self.keptMessages))
+        updatedAt = now
+    }
+
+    public mutating func clearMessages(now: Date = Date()) {
+        messages = []
+        clearedAt = now
+        updatedAt = now
+    }
+
+    /// Lo que se sabe de los recordatorios pedidos en los ordenadores. Los completados hace dos meses se olvidan.
+    public mutating func setReminders(_ new: [Reminder], now: Date = Date()) {
+        let kept = new.filter { !$0.isDone || $0.changedAt > now.addingTimeInterval(-60 * 86400) }.sorted { $0.id < $1.id }
+        guard kept != reminders else { return }
+        reminders = kept
+        updatedAt = now
+    }
+
+    /// Si no ha cambiado nada, solo se vuelve a escribir cada diez minutos: cada cambio es una subida a iCloud.
+    public mutating func setAgenda(_ new: Agenda) {
+        if let agenda, agenda.events == new.events, agenda.tasks == new.tasks,
+           new.readAt.timeIntervalSince(agenda.readAt) < 600 { return }
+        agenda = new
+        updatedAt = new.readAt
+    }
+
+    // MARK: - Unir los dispositivos
+
+    /// La conversación completa, con el dispositivo en el que se dijo cada cosa.
+    public static func conversation(_ documents: [SharedDocument]) -> [(message: Message, device: Device)] {
+        let cleared = documents.compactMap(\.clearedAt).max() ?? .distantPast
+        var known: Set<String> = []
+        let all = documents.flatMap { document in document.messages.map { (message: $0, device: document.device) } }
+            .filter { $0.message.at > cleared && known.insert($0.message.id).inserted }
+        // La pregunta y su respuesta pueden caer en el mismo segundo.
+        return Array(all.enumerated().sorted { one, two in
+            let (a, b) = (one.element.message, two.element.message)
+            if a.at != b.at { return a.at < b.at }
+            if a.author != b.author { return a.author == .person }
+            return one.offset < two.offset
+        }.map(\.element).suffix(keptMessages))
+    }
+
+    /// De cada recordatorio vale el cambio más reciente.
+    public static func reminders(_ documents: [SharedDocument]) -> [Reminder] {
+        var latest: [String: Reminder] = [:]
+        for reminder in documents.sorted(by: { $0.device.id < $1.device.id }).flatMap(\.reminders) {
+            if let known = latest[reminder.id], known.changedAt >= reminder.changedAt { continue }
+            latest[reminder.id] = reminder
+        }
+        return latest.values.sorted { $0.id < $1.id }
+    }
+}
+
+/// Qué hacer en la app Recordatorios con lo que se pidió en los ordenadores.
+public struct ReminderPlan: Equatable, Sendable {
+    /// Los que hay que crear aquí.
+    public private(set) var create: [SharedDocument.Reminder] = []
+    /// Los que ya están y han cambiado en otro dispositivo.
+    public private(set) var update: [SharedDocument.Reminder] = []
+    /// Lo que este dispositivo pasa a saber de cada uno.
+    public private(set) var known: [SharedDocument.Reminder] = []
+
+    /// - Parameters:
+    ///   - own: el documento de este dispositivo.
+    ///   - others: los de los demás.
+    ///   - local: los que hay ahora en la app Recordatorios, por su identificador compartido.
+    public init(own: SharedDocument, others: [SharedDocument], local: [String: SharedDocument.Reminder], now: Date = Date()) {
+        let mine = Dictionary(own.reminders.map { ($0.id, $0) }) { first, _ in first }
+        let onAnotherApple = Set(others.filter(\.device.isApple).flatMap(\.reminders).map(\.id))
+        for shared in SharedDocument.reminders(others + [own]) {
+            let before = mine[shared.id]
+            if let here = local[shared.id] {
+                let isNews = before.map { shared.changedAt > $0.changedAt } ?? true
+                if isNews {
+                    if !shared.saysTheSame(as: here) { update.append(shared) }
+                    known.append(shared)
+                } else if here.saysTheSame(as: shared) {
+                    known.append(shared)
+                } else {
+                    // Se ha cambiado o completado en la app Recordatorios.
+                    var changed = here
+                    changed.changedAt = now
+                    known.append(changed)
+                }
+            } else if var before {
+                // Estaba y ya no: se ha borrado.
+                if !before.isDone, shared.changedAt <= before.changedAt {
+                    before.isDone = true
+                    before.changedAt = now
+                    known.append(before)
+                } else {
+                    known.append(shared)
+                }
+            } else if !shared.isDone, !onAnotherApple.contains(shared.id), shared.due ?? now > now.addingTimeInterval(-86400) {
+                // Si ya lo ha creado el otro dispositivo de Apple, lo traerá iCloud: crearlo aquí lo duplicaría.
+                create.append(shared)
+                known.append(shared)
+            }
+        }
+    }
+}

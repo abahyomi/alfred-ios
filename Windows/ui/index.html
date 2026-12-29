@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alfred</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="chat" aria-label="Conversación">
+  <div id="messages" role="log" tabindex="0"></div>
+  <form id="form">
+    <input id="draft" placeholder="Escribe a Alfred" aria-label="Escribe a Alfred" autocomplete="off" maxlength="2000">
+    <button id="submit" class="plain" aria-label="Enviar" hidden><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
+  </form>
+</aside>
+<main>
+  <header>
+    <button id="chat-toggle" class="plain" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
+    <span></span>
+    <button id="ear" class="plain"><svg viewBox="0 0 24 24"><path d="M7 9.5a5 5 0 0 1 10 0c0 4-3.6 4.6-3.6 7.6a2.9 2.9 0 0 1-5.4 1.4M10 10a2 2 0 0 1 4 0c0 1.6-1.6 1.8-1.6 3.2"/><path id="ear-off" d="M4 4l16 16"/></svg></button>
+    <button id="settings-open" class="plain" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+  </header>
+  <button id="face" aria-label="Cara de Alfred: hablar o detener"><canvas></canvas></button>
+  <p id="caption" aria-live="polite"></p>
+  <div id="suggestions"></div>
+  <p id="status"></p>
+  <div id="buttons">
+    <button id="microphone" class="round"><svg viewBox="0 0 24 24"><g id="icon-microphone"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g><rect id="icon-stop" x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg></button>
+    <button id="write" class="round" aria-label="Escribir"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/></svg></button>
+  </div>
+</main>
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h1 id="settings-title">Ajustes</h1><button id="settings-close" class="link">Listo</button></header>
+  <section>
+    <h2>Memoria compartida</h2>
+    <p id="sharing"></p>
+    <ul id="devices"></ul>
+    <button id="folder" class="link">Elegir otra carpeta</button>
+  </section>
+  <section>
+    <h2>Tu ciudad, para el clima</h2>
+    <form id="city-form"><input id="city" aria-label="Tu ciudad" placeholder="Por ejemplo, Telde" autocomplete="off"><button class="link">Guardar</button></form>
+    <p id="city-status" class="note" role="status"></p>
+  </section>
+  <section>
+    <h2>Búsqueda en internet</h2>
+    <form id="key-form"><input id="key" type="password" aria-label="Clave de Exa" placeholder="Clave de Exa" autocomplete="off"><button class="link">Guardar</button></form>
+    <button id="key-remove" class="link">Quitar la clave</button>
+    <p id="key-status" class="note" role="status"></p>
+    <a href="https://dashboard.exa.ai/api-keys" target="_blank">Crear una clave gratuita</a>
+  </section>
+  <section>
+    <h2>En este ordenador</h2>
+    <label><input id="login" type="checkbox"> Abrir Alfred al encender el ordenador, para que pueda avisarte</label>
+    <p id="shortcut" class="note"></p>
+    <button id="clear" class="link danger">Borrar la conversación en todos los dispositivos</button>
+  </section>
+  <p class="note">Voz: davefx, de Piper. Clima: <a href="https://open-meteo.com/" target="_blank">Open-Meteo.com</a>. <span id="version"></span></p>
+</dialog>
+<script src="face.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

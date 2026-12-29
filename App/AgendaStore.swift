@@ -50,7 +50,8 @@ final class AgendaStore {
 
     /// Crea el recordatorio y devuelve su identificador. Avisa Alfred (`ReminderNotices`), y la alarma hace que
     /// avise también la app Recordatorios de los dispositivos a los que iCloud lo lleve, aunque allí Alfred esté cerrado.
-    func createReminder(title: String, due: Date?, hasTime: Bool) async throws -> String {
+    /// `shared` es el identificador con el que lo conocen los ordenadores, si se pidió en uno.
+    func createReminder(title: String, due: Date?, hasTime: Bool, shared: String? = nil) async throws -> String {
         try await requestReminders()
         guard let list = store.defaultCalendarForNewReminders() else {
             throw AssistantError("No encuentro ninguna lista en la app Recordatorios. Crea una e inténtalo de nuevo.")
@@ -58,7 +59,7 @@ final class AgendaStore {
         let reminder = EKReminder(eventStore: store)
         reminder.title = title
         reminder.calendar = list
-        reminder.notes = Self.mark
+        reminder.notes = shared.map { "\(Self.mark)\n\(Self.sharedMark)\($0)" } ?? Self.mark
         if let due { schedule(reminder, due: due, hasTime: hasTime) }
         try store.save(reminder, commit: true)
         return reminder.calendarItemIdentifier
@@ -69,6 +70,7 @@ final class AgendaStore {
 
     /// En las notas, porque iCloud las copia a los otros dispositivos.
     private static let mark = "Creado con Alfred"
+    nonisolated private static let sharedMark = "Ref: "
 
     /// Los que aún no se han completado. No pide permiso: se llama también sin la app en pantalla.
     func alfredReminders() async -> [AlfredReminder] {
@@ -104,6 +106,100 @@ final class AgendaStore {
         let parts: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
         reminder.dueDateComponents = Calendar.current.dateComponents(parts, from: due)
         reminder.alarms = hasTime ? [EKAlarm(absoluteDate: due)] : nil
+    }
+
+    // MARK: - Memoria compartida
+
+    /// Pide los permisos que hacen falta para compartir las tareas y los eventos.
+    func requestAccess() async throws {
+        try await requestReminders()
+        guard try await store.requestFullAccessToEvents() else {
+            throw AssistantError("No tengo permiso para ver tu calendario. Actívalo en Ajustes, Apps, Alfred.")
+        }
+    }
+
+    /// Las tareas pendientes y los eventos de los próximos dos meses. Nil si faltan permisos: no los pide, porque se llama sin la app en pantalla.
+    func sharedAgenda() async -> SharedDocument.Agenda? {
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
+              EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        let today = Calendar.current.startOfDay(for: Date())
+        let end = Calendar.current.date(byAdding: .day, value: 60, to: today)!
+        let events = store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil))
+            .sorted { $0.startDate < $1.startDate }.prefix(300)
+            .map { event in
+                SharedDocument.Agenda.Event(
+                    title: event.title ?? "Sin título", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+                    isImportant: event.hasAlarms || event.hasAttendees || event.isAllDay)
+            }
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        let tasks = await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: (reminders ?? []).prefix(300).map { reminder in
+                    SharedDocument.Agenda.Task(
+                        id: Self.sharedIdentifier(reminder) ?? reminder.calendarItemExternalIdentifier ?? reminder.calendarItemIdentifier,
+                        title: reminder.title ?? "Sin título",
+                        due: reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) },
+                        hasTime: reminder.dueDateComponents?.hour != nil)
+                })
+            }
+        }
+        // El orden en que los devuelve iOS cambia de una vez a otra.
+        return .init(readAt: Date(), events: Array(events), tasks: tasks.sorted { $0.id < $1.id })
+    }
+
+    /// Lleva a la app Recordatorios lo que se pidió en los ordenadores. Devuelve lo que hay que contarles de vuelta, o nil si falta el permiso.
+    func importReminders(own: SharedDocument, others: [SharedDocument]) async throws -> [SharedDocument.Reminder]? {
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return nil }
+        let found = await sharedReminders()
+        var local: [String: SharedDocument.Reminder] = [:]
+        for (id, copies) in Dictionary(grouping: found, by: \.reminder.id) {
+            // Si el iPhone y el iPad lo crearon a la vez, los dos conservan la misma copia.
+            let ordered = copies.sorted { $0.external < $1.external }
+            local[id] = ordered[0].reminder
+            for copy in ordered.dropFirst() {
+                if let item = store.calendarItem(withIdentifier: copy.identifier) as? EKReminder { try store.remove(item, commit: true) }
+            }
+        }
+        let plan = ReminderPlan(own: own, others: others, local: local)
+        for reminder in plan.create {
+            _ = try await createReminder(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime, shared: reminder.id)
+        }
+        for reminder in plan.update {
+            guard let identifier = found.first(where: { $0.reminder.id == reminder.id })?.identifier,
+                  let item = store.calendarItem(withIdentifier: identifier) as? EKReminder else { continue }
+            item.title = reminder.title
+            item.isCompleted = reminder.isDone
+            if let due = reminder.due { schedule(item, due: due, hasTime: reminder.hasTime) }
+            try store.save(item, commit: true)
+        }
+        return plan.known
+    }
+
+    private struct SharedCopy: Sendable {
+        let reminder: SharedDocument.Reminder
+        let identifier: String
+        /// El mismo en todos los dispositivos con el mismo iCloud.
+        let external: String
+    }
+
+    /// Los que se pidieron en un ordenador, también los completados.
+    private func sharedReminders() async -> [SharedCopy] {
+        await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: store.predicateForReminders(in: nil)) { reminders in
+                continuation.resume(returning: (reminders ?? []).compactMap { item in
+                    guard let id = Self.sharedIdentifier(item) else { return nil }
+                    let reminder = SharedDocument.Reminder(
+                        id: id, title: item.title ?? "", due: item.dueDateComponents.flatMap { Calendar.current.date(from: $0) },
+                        hasTime: item.dueDateComponents?.hour != nil, isDone: item.isCompleted, changedAt: Date())
+                    return SharedCopy(reminder: reminder, identifier: item.calendarItemIdentifier,
+                                      external: item.calendarItemExternalIdentifier ?? item.calendarItemIdentifier)
+                })
+            }
+        }
+    }
+
+    private nonisolated static func sharedIdentifier(_ reminder: EKReminder) -> String? {
+        reminder.notes?.split(separator: "\n").first { $0.hasPrefix(sharedMark) }.map { String($0.dropFirst(sharedMark.count)) }
     }
 
     private func requestReminders() async throws {

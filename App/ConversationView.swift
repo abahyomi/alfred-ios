@@ -252,6 +252,9 @@ private struct MessageRow: View {
     var body: some View {
         let isPerson = message.author == .person
         VStack(alignment: .leading, spacing: 6) {
+            if let device = message.device {
+                Text("Desde \(device)").font(.caption).opacity(0.7)
+            }
             Text(message.text)
                 .textSelection(.enabled)
             ForEach(message.sources, id: \.url) { source in
