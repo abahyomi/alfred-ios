@@ -141,8 +141,9 @@ final class ConversationTests: XCTestCase {
         waitForFace("En reposo")
         XCUIDevice.shared.press(.home)
         sleep(100)
-        XCTAssertEqual(app.state, .runningBackground, "iOS ha suspendido Alfred")
         capture("10-segundo-plano")
+        // Con el micrófono abierto, el simulador puede decir que sigue delante aunque se vea la pantalla de inicio.
+        XCTAssertTrue([.runningBackground, .runningForeground].contains(app.state), "iOS ha suspendido Alfred")
         app.activate()
         app.buttons["Mostrar chat"].tap()
         sleep(2)
@@ -163,15 +164,22 @@ final class ConversationTests: XCTestCase {
         launch(hearing: "")
         app.buttons["Ajustes"].tap()
         let voice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Voz 2'")).firstMatch
-        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        find(voice)
         voice.tap()
         XCTAssertTrue(voice.isSelected)
         capture("8-ajustes")
         app.buttons["Listo"].tap()
         waitForFace("En reposo")
         app.buttons["Ajustes"].tap()
-        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        find(voice)
         XCTAssertTrue(voice.isSelected)
+    }
+
+    /// Baja por los ajustes hasta encontrarlo.
+    private func find(_ element: XCUIElement) {
+        _ = element.waitForExistence(timeout: 3)
+        for _ in 1...6 where !(element.exists && element.isHittable) { app.swipeUp() }
+        XCTAssertTrue(element.exists)
     }
 
     /// Con el reconocimiento real, que en el simulador no oye nada: la app debe seguir abierta.
