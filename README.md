@@ -12,7 +12,7 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Tengo correos importantes?», «léeme los correos de hoy» | Gmail, con una contraseña de aplicación |
 | «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
 | «Ponme una cita con el dentista el jueves a las 10», «pásala al viernes», «borra la cita» | Crea, cambia o borra eventos en Calendario |
-| «Cambia el recordatorio de regar las plantas a las 12», «ya he hecho lo de la basura» | Cambia, borra o completa en Recordatorios |
+| «Cambia el recordatorio de regar las plantas a las 12», «marca comprar pan como hecho» | Cambia, borra o completa en Recordatorios |
 | «Despiértame a las 7 de lunes a viernes», «¿qué alarmas tengo?», «borra la alarma de las 7» | Alarmas de iOS (26 o posterior) |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
