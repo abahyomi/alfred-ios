@@ -34,6 +34,8 @@ input:not([type=checkbox]) { min-width: 0; flex: 1; padding: 9px 13px; border: 1
 .from.person { align-self: flex-end; }
 #form, dialog form { display: flex; gap: 8px; align-items: center; }
 #form { padding: 14px 16px; }
+dialog #mail-form { flex-wrap: wrap; }
+#mail-form input { flex-basis: 100%; }
 
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 24px 28px; }
 main > header { width: calc(100% + 24px); display: flex; gap: 4px; padding-top: 10px; }

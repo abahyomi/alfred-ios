@@ -11,8 +11,8 @@ const FRESH_MINUTES = 30;
 
 class Replies {
   /** settings: { city, exaKey } con lectura y escritura. */
-  constructor({ shared, online, settings, now = () => new Date() }) {
-    Object.assign(this, { shared, online, settings, now });
+  constructor({ shared, online, mail, settings, now = () => new Date() }) {
+    Object.assign(this, { shared, online, mail, settings, now });
     /** El recordatorio al que le falta la hora. */
     this.pendingReminder = null;
     /** Un «recuérdame» al que le falta el qué. */
@@ -96,6 +96,8 @@ class Replies {
       case 'events': return { text: this.agendaNote(this.events(builder, command.period, command.importantOnly)) };
       case 'weather': return { text: await this.weather(builder, command) };
       case 'summary': return { text: await this.summary(builder, command.period) };
+      case 'chats': return { text: 'Los WhatsApp solo me llegan en el iPhone. Pregúntamelo allí.' };
+      case 'mail': return { text: await this.mail.answer(command) };
       case 'createReminder': return { text: this.create(command, question) };
       case 'time': return { text: builder.currentTime() };
       case 'date': return { text: builder.currentDate() };

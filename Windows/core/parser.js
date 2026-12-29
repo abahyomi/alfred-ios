@@ -4,6 +4,7 @@
 const { words: split, startsWith, includesPhrase } = require('./text');
 const { startOfDay, addDays, at, daysBetween } = require('./dates');
 const { errand, simplify } = require('./reminder-phrases');
+const { mailQuery, asksForChats } = require('./mail');
 
 const list = (text) => new Set(text.trim().split(/\s+/));
 const lines = (...items) => new Set(items);
@@ -157,6 +158,9 @@ class CommandParser {
     const isWeatherNow = period !== null || some(set, list('hace va esta hay'));
     if (asksWeather && !isDefinition && (!isGeneral || isWeatherNow)) return { type: 'weather', period: period ?? 0, city: cityIn(words) };
     if (isGeneral) return question;
+    const mail = !isDefinition && mailQuery(keys, isPersonal, period === 0);
+    if (mail) return mail;
+    if (!isDefinition && asksForChats(keys, isPersonal)) return { type: 'chats' };
 
     const asksTasks = some(set, list('tarea tareas recordatorio recordatorios pendiente pendientes'))
       || (set.has('hacer') && set.has('tengo')) || includesPhrase(keys, ['me', 'toca']) || includesPhrase(keys, ['me', 'queda']);

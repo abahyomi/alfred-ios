@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { Assistant } = require('./assistant');
 const { Listener } = require('./listener');
+const { Mail } = require('./mail');
 const { Notices } = require('./notices');
 const { Online } = require('./online');
 const { Replies } = require('./replies');
@@ -42,6 +43,13 @@ class Settings {
     try { return saved ? safeStorage.decryptString(Buffer.from(saved, 'base64')) : null; } catch { return null; }
   }
   set exaKey(value) { this.set('exaKey', value ? safeStorage.encryptString(value).toString('base64') : null); }
+
+  /** Las cuentas de correo, cifradas igual: [{ address, password }]. */
+  get mailAccounts() {
+    const saved = this.get('mail');
+    try { return saved ? JSON.parse(safeStorage.decryptString(Buffer.from(saved, 'base64'))) : []; } catch { return []; }
+  }
+  set mailAccounts(value) { this.set('mail', value.length ? safeStorage.encryptString(JSON.stringify(value)).toString('base64') : null); }
 }
 
 /** Habla frase a frase: la siguiente se prepara mientras suena la actual. */
@@ -140,7 +148,8 @@ function start() {
     localFile: path.join(data, 'memoria.json'), chosen: settings.get('folder') ?? null, onChange: () => paint(),
   });
   const online = new Online((url, options) => net.fetch(url, options));
-  const replies = new Replies({ shared, online, settings });
+  const mail = new Mail(settings);
+  const replies = new Replies({ shared, online, mail, settings });
 
   const engine = new Engine((message) => {
     if (message.type === 'heard') listener.heard(message);
@@ -173,7 +182,7 @@ function start() {
     messages: shared.memory.messages.map(({ id, author, text, sources, device }) => ({
       id, author, text, sources, from: device.id === settings.get('device') ? null : device.name })),
     settings: {
-      hasKey: Boolean(settings.exaKey), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
+      hasKey: Boolean(settings.exaKey), mail: settings.mailAccounts.map(({ address }) => address), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
       shortcut: globalShortcut.isRegistered(SHORTCUT), version: app.getVersion(), sharing: shared.status,
     },
   });
@@ -263,6 +272,12 @@ function start() {
     paint();
     return problem;
   });
+  ipcMain.handle('addMail', async (event, { address, password }) => {
+    const problem = await mail.add(String(address), String(password));
+    paint();
+    return problem;
+  });
+  ipcMain.handle('removeMail', (event, address) => { mail.remove(String(address)); paint(); });
   ipcMain.handle('saveCity', async (event, name) => {
     try {
       settings.city = String(name).trim() ? await online.city(String(name).trim()) : null;

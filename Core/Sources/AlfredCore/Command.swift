@@ -26,6 +26,9 @@ public enum Command: Equatable, Sendable {
     case tasks(Period)
     case events(Period, importantOnly: Bool)
     case weather(Period, city: String?)
+    case mail(MailQuery)
+    /// Los mensajes de WhatsApp.
+    case chats
     case createReminder(title: String, due: Date?, hasTime: Bool)
     case time
     case date

@@ -438,6 +438,8 @@ final class Assistant {
                 text = builder.weather(forecast, period: period, place: place)
             case .summary(let period):
                 text = await summary(period, builder: builder)
+            case .mail(let query): text = await MailStore.answer(query)
+            case .chats: text = await ChatStore.shared.tell()
             case .createReminder(let title, let due, let hasTime):
                 guard !title.isEmpty else {
                     unfinishedRequest = question

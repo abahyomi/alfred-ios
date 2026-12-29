@@ -6,6 +6,11 @@ on:
     # Los cambios de la versión de Windows no gastan minutos de Mac.
     paths-ignore: ["Windows/**", ".github/workflows/windows.yml", "*.md"]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: Dejar el .ipa en la rama descargas
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -46,6 +51,7 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Alfred.app Payload/
           zip -qry Alfred.ipa Payload
       - name: Publicar para descargar
+        if: github.event_name == 'push' || inputs.publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

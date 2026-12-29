@@ -129,6 +129,8 @@ public struct CommandParser {
             return .weather(period ?? .today, city: city(in: words))
         }
         if isGeneral { return .question(text) }
+        if !isDefinition, let mail = Self.mailQuery(in: keys, isPersonal: isPersonal, isToday: period == .today) { return .mail(mail) }
+        if !isDefinition, Self.asksForChats(keys, isPersonal: isPersonal) { return .chats }
 
         let asksTasks = !set.isDisjoint(with: [
             "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes",
