@@ -5,9 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { DeviceDocument, readDocument, merge, pendingTasks } = require('../core/memory');
+const { DeviceDocument, readDocument, merge, pendingTasks, knownEvents, nextRing } = require('../core/memory');
 const { SharedFolder } = require('../shared-folder');
 const { Replies } = require('../replies');
+const { Notices, rings } = require('../notices');
 
 const equal = assert.deepEqual;
 const pc = { id: 'pc', name: 'el portátil', kind: 'windows' };
@@ -143,4 +144,139 @@ test('sin carpeta compartida sigue recordando en el ordenador', (t) => {
   const second = open();
   second.close();
   equal(second.memory.messages.map((each) => each.text), ['hola']);
+});
+
+/** Un iPhone que entiende los cambios, con una agenda. */
+function withPhone(t) {
+  const all = setup(t, { online: { answer: async (question) => ({ text: `Buscado: ${question}` }) } });
+  const iphone = all.open(phone);
+  const iso = (...at) => date(...at).toISOString();
+  iphone.own.data.agenda = {
+    readAt: iso(28, 10),
+    events: [{ id: 'e1', title: 'Dentista', start: iso(29, 9), end: iso(29, 10) }, { id: 'e2', title: 'Reunión con Ana', start: iso(29, 17), end: iso(29, 18) },
+      { id: 'e3', title: 'Reunión de equipo', start: iso(31, 10), end: iso(31, 12) }],
+    tasks: [{ id: 't1', title: 'Comprar pan', due: iso(28, 17), hasTime: true }, { id: 't2', title: 'Pagar la luz', due: null }],
+  };
+  iphone.own.changed(now);
+  all.shared.refresh();
+  all.replies.settings.told = { cambio: true, evento: true, alarma: true };
+  const talk = async (...lines) => { for (const [text, reply] of lines) equal((await all.replies.reply(text)).text, reply, text); };
+  return { ...all, iphone, talk };
+}
+
+test('borra solo después de un sí', async (t) => {
+  const { talk, shared } = withPhone(t);
+  await talk(['Borra el dentista', '¿Borro el evento «Dentista», mañana a las 9:00?'], ['No', 'Vale, no borro nada.']);
+  await talk(['Borra el dentista', '¿Borro el evento «Dentista», mañana a las 9:00?'], ['¿Qué hora es?', 'Son las 10:30.']);
+  await talk(['Sí', 'Dime, ¿qué más necesitas?']);
+  equal(shared.own.data.changes, []);
+  await talk(['Cancela la reunión', 'He encontrado varios: «Reunión con Ana», mañana a las 17:00; «Reunión de equipo», el jueves a las 10:00. ¿Cuál?'],
+    ['La segunda', '¿Borro el evento «Reunión de equipo», el jueves a las 10:00?'], ['Sí, claro', 'Hecho. He borrado el evento «Reunión de equipo».'],
+    ['Borra la reunión de equipo', '¿Borro el evento «Reunión con Ana», mañana a las 17:00?'], ['no', 'Vale, no borro nada.'],
+    ['Borra la paella', 'No encuentro nada que se parezca a «paella».']);
+  equal(shared.own.data.changes.map(({ id, isDeleted }) => [id, isDeleted]), [['e3', true]]);
+});
+
+test('un sí dicho tarde no borra nada', async (t) => {
+  const { talk, clock, shared } = withPhone(t);
+  await talk(['Borra comprar pan', '¿Borro el recordatorio «Comprar pan», hoy a las 17:00?']);
+  clock.now = date(28, 10, 40);
+  await talk(['Sí', 'Dime, ¿qué más necesitas?']);
+  equal(shared.own.data.changes, []);
+});
+
+test('cambia eventos y recordatorios', async (t) => {
+  const { talk, shared, iphone } = withPhone(t);
+  await talk(['Cambia la reunión con Ana al viernes', 'Hecho. El evento «Reunión con Ana» queda para el viernes a las 17:00.'],
+    ['Cámbialo a las 6', 'Hecho. El evento «Reunión con Ana» queda para el viernes a las 18:00.'],
+    ['Adelanta la reunión de equipo media hora', 'Hecho. El evento «Reunión de equipo» queda para el jueves a las 9:30.'],
+    ['Cambia el dentista', '¿Qué cambio en el evento «Dentista», mañana a las 9:00? Dime el día, la hora o, por ejemplo, «llámalo cena con Ana».'],
+    ['a las 8', 'Hecho. El evento «Dentista» queda para mañana a las 8:00.'],
+    ['Cambia el recordatorio de comprar pan por comprar leche', 'Hecho. El recordatorio «Comprar leche» queda para hoy a las 17:00.'],
+    ['Marca pagar la luz como hecho', 'Hecho. Doy por hecho «Pagar la luz».'],
+    ['¿Qué tareas tengo hoy?', 'Tienes una tarea para hoy: Comprar leche a las 17:00.'],
+    ['Recuérdame llamar a Ana mañana a las 5', 'Hecho. Te recordaré «Llamar a Ana» mañana a las 17:00.'],
+    ['Aplázalo una hora', 'Hecho. El recordatorio «Llamar a Ana» queda para mañana a las 18:00.']);
+  const team = shared.own.data.changes.find(({ id }) => id === 'e3');
+  equal([new Date(team.start), new Date(team.end)], [date(31, 9, 30), date(31, 11, 30)]);
+  // Cuando el iPhone lo ha aplicado y vuelve a leer su agenda, manda la agenda.
+  iphone.own.data.changes = shared.own.data.changes;
+  iphone.own.data.agenda.readAt = date(28, 11).toISOString();
+  iphone.own.data.agenda.events = [];
+  iphone.own.changed(now);
+  shared.refresh();
+  equal(knownEvents(shared.memory), []);
+});
+
+test('crea eventos y pregunta lo que falta', async (t) => {
+  const { talk, shared } = withPhone(t);
+  await talk(['Crea un evento', '¿Cómo se llama el evento?'], ['Cena de Navidad', '¿Qué día y a qué hora es «Cena de Navidad»?'],
+    ['el jueves a las nueve de la noche', 'Hecho. He apuntado «Cena de Navidad» en tu calendario para el jueves a las 21:00.'],
+    ['Ponme una cita con el médico el miércoles de 10 a 11', 'Hecho. He apuntado «Cita con el médico» en tu calendario para pasado mañana a las 10:00, hasta las 11:00.'],
+    ['Crea un evento viaje el 5 de enero', 'Hecho. He apuntado «Viaje» en tu calendario para el martes 5 de enero, todo el día.'],
+    ['¿Qué eventos tengo el jueves?', 'Tienes 2 eventos para el jueves: Reunión de equipo a las 10:00 y Cena de Navidad a las 21:00.'],
+    ['Cambia dólares a euros', 'Buscado: Cambia dólares a euros']);
+  equal(shared.own.data.changes.length, 3);
+});
+
+test('pone, cambia, apaga y repite alarmas', async (t) => {
+  const { talk, shared, clock, replies } = withPhone(t);
+  await talk(['Ponme una alarma', '¿A qué hora pongo la alarma?'], ['a las 7', 'Hecho. Alarma puesta para hoy a las 19:00.'],
+    ['Despiértame de lunes a viernes a las 6 y media', 'Hecho. Alarma puesta de lunes a viernes a las 6:30.'],
+    ['¿Qué alarmas tengo?', 'Tienes 2 alarmas: hoy a las 19:00; de lunes a viernes a las 6:30.'],
+    ['Cambia la alarma de las 6 y media a las 7 menos cuarto', 'Hecho. La alarma queda puesta de lunes a viernes a las 6:45.'],
+    ['Borra la alarma de las 7', '¿Borro la alarma de hoy a las 19:00?'], ['Sí', 'Hecho. He borrado la alarma de hoy a las 19:00.'],
+    ['Pon una alarma en 10 minutos para sacar la pizza', 'Hecho. Alarma «Sacar la pizza» puesta para hoy a las 10:40.']);
+  const seen = [];
+  const saved = {};
+  const notices = new Notices({ shared, settings: { get: (key) => saved[key], set: (key, value) => { saved[key] = value; } }, now: () => clock.now,
+    remind: ({ title }) => seen.push(title), ring: ({ title }) => { seen.push(`suena ${title}`); replies.ringing = notices; },
+    missed: ({ title }) => seen.push(`perdida ${title}`), silent: () => { seen.push('calla'); replies.ringing = null; } });
+  notices.close();
+  clock.now = date(28, 10, 41);
+  notices.check();
+  notices.check();
+  equal(seen, ['suena Sacar la pizza']);
+  await talk(['cinco minutos más', 'Vale, te aviso otra vez en 5 minutos.']);
+  clock.now = date(28, 10, 46);
+  notices.check();
+  equal((await replies.reply('para')).text, 'Alarma apagada.');
+  clock.now = date(29, 6, 46);
+  notices.check();
+  notices.check();
+  notices.stop();
+  equal(seen, ['suena Sacar la pizza', 'calla', 'suena Sacar la pizza', 'calla', 'suena ', 'calla']);
+  shared.own.setAlarm({ id: 'x', title: 'Tarde', at: date(29, 7), days: [] }, clock.now);
+  clock.now = date(29, 9);
+  notices.check();
+  equal(seen.at(-1), 'perdida Tarde');
+  equal(rings(shared.memory, 'otro', [], clock.now), []);
+  equal(nextRing({ at: date(28, 7), days: [1] }, now), date(35, 7));
+});
+
+test('contesta desde la notificación', (t) => {
+  const { replies, shared } = withPhone(t);
+  const due = () => pendingTasks(shared.memory).find(({ id }) => id === 't1')?.due;
+  replies.answerNotice('t1', 10);
+  equal(due(), date(28, 10, 40));
+  equal(replies.answerNotice('t1', 'mañana a las 9'), 'Hecho. El recordatorio «Comprar pan» queda para mañana a las 9:00.');
+  replies.answerNotice('t1', 'en una hora');
+  equal(due(), date(28, 11, 30));
+  replies.answerNotice('t1', 'media hora');
+  equal(due(), date(28, 11));
+  equal(replies.answerNotice('t1', 'patata'), null);
+  equal(replies.answerNotice('t1', 'ya está hecho'), 'Hecho. Doy por hecho «Comprar pan».');
+  equal(due(), undefined);
+  equal(replies.answerNotice('t1', 'done'), 'Ese recordatorio ya no está.');
+});
+
+test('con un iPhone antiguo explica lo que no puede cambiar', async (t) => {
+  const { replies, open, shared } = setup(t);
+  const iphone = open(phone);
+  iphone.own.data.agenda = agenda(date(28, 10));
+  delete iphone.own.data.changes;
+  iphone.own.changed(now);
+  shared.refresh();
+  equal((await replies.reply('Borra el dentista')).text, 'Para cambiar tus eventos necesito que instales en el iPhone la versión nueva de Alfred.');
+  equal((await replies.reply('Marca el pan como hecho')).text, 'Hecho. Doy por hecho «Pan». Llegará al iPhone cuando instales allí la versión nueva de Alfred.');
 });

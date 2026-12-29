@@ -70,3 +70,37 @@ class Player {
     this.onMouth('closed');
   }
 }
+
+/** El timbre de la alarma: dos notas que empiezan flojas y suben poco a poco. */
+class Bell {
+  isOn = false;
+
+  set isRinging(value) {
+    if (value === this.isOn) return;
+    this.isOn = value;
+    if (!value) {
+      clearInterval(this.timer);
+      this.context?.close();
+      this.context = null;
+      return;
+    }
+    this.context = new AudioContext();
+    let round = 0;
+    const ring = () => {
+      const volume = Math.min(0.5, 0.12 + round++ * 0.04);
+      [[0, 659], [0.22, 880], [0.44, 659], [0.66, 880]].forEach(([after, pitch]) => {
+        const start = this.context.currentTime + after;
+        const tone = new OscillatorNode(this.context, { type: 'triangle', frequency: pitch });
+        const gain = new GainNode(this.context, { gain: 0 });
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+        tone.connect(gain).connect(this.context.destination);
+        tone.start(start);
+        tone.stop(start + 0.21);
+      });
+    };
+    ring();
+    this.timer = setInterval(ring, 1600);
+  }
+}
