@@ -32,7 +32,12 @@ final class OwnMind: NSObject {
     @ObservationIgnored private let engine = MindEngine()
     /// Sigue descargando con Alfred cerrado o el teléfono bloqueado.
     @ObservationIgnored private lazy var session: URLSession = {
+        #if targetEnvironment(simulator)
+        // Sin firma, el simulador no deja descargar en segundo plano.
+        let settings = URLSessionConfiguration.default
+        #else
         let settings = URLSessionConfiguration.background(withIdentifier: "com.alfred.asistente.inteligencia")
+        #endif
         settings.allowsCellularAccess = false
         settings.sessionSendsLaunchEvents = false
         return URLSession(configuration: settings, delegate: self, delegateQueue: nil)
@@ -152,11 +157,12 @@ extension OwnMind: URLSessionDownloadDelegate {
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let code = (error as? URLError)?.errorCode ?? (task.response as? HTTPURLResponse)?.statusCode ?? 0
         Task { @MainActor in
             guard case .downloading = state else { return }
             if FileManager.default.fileExists(atPath: Self.arrived.path) { return check() }
             UserDefaults.standard.set(false, forKey: Self.isDownloadingKey)
-            state = .failed("No se ha podido descargar. Comprueba que tienes wifi y sitio libre, y vuelve a intentarlo.")
+            state = .failed("No se ha podido descargar. Comprueba que tienes wifi y sitio libre, y vuelve a intentarlo. (Código \(code))")
         }
     }
 }
