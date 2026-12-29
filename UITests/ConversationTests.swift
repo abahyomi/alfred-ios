@@ -165,6 +165,7 @@ final class ConversationTests: XCTestCase {
         let tapped = Date()
         // iOS tiene que despertar a Alfred: si se abre antes de que acabe, se queda sin posponer.
         sleep(25)
+        capture("15-despues-\(app.state.rawValue)")
         launch(hearing: "")
         let time = DateFormatter()
         time.dateFormat = "HH:mm"
