@@ -31,8 +31,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Alfred
-        CFBundleShortVersionString: "1.10"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "1.11"
+        CFBundleVersion: "11"
         CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
         UIBackgroundModes: [audio, fetch]
@@ -46,8 +46,9 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: Alfred usa el micrófono para escuchar tus preguntas.
         NSSpeechRecognitionUsageDescription: Alfred convierte tu voz en texto para entender lo que pides.
-        NSCalendarsFullAccessUsageDescription: Alfred lee tu calendario para contarte tus eventos.
-        NSRemindersFullAccessUsageDescription: Alfred lee y crea recordatorios cuando se lo pides.
+        NSCalendarsFullAccessUsageDescription: Alfred lee tu calendario para contarte tus eventos, y los crea, cambia o borra cuando se lo pides.
+        NSRemindersFullAccessUsageDescription: Alfred lee, crea, cambia y borra recordatorios cuando se lo pides.
+        NSAlarmKitUsageDescription: Alfred pone alarmas cuando se lo pides.
         NSLocationWhenInUseUsageDescription: Alfred usa tu ubicación aproximada para decirte el clima.
   AlfredUITests:
     type: bundle.ui-testing

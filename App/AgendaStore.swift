@@ -33,9 +33,7 @@ final class AgendaStore {
     }
 
     func events(in period: Period) async throws -> [EventItem] {
-        guard try await store.requestFullAccessToEvents() else {
-            throw AssistantError("No tengo permiso para ver tu calendario. Actívalo en Ajustes, Apps, Alfred.")
-        }
+        try await requestEvents()
         let range = period.interval(from: Date(), calendar: .current)
         let predicate = store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
         return store.events(matching: predicate).map { event in
@@ -108,24 +106,101 @@ final class AgendaStore {
         reminder.alarms = hasTime ? [EKAlarm(absoluteDate: due)] : nil
     }
 
+    // MARK: - Cambiar y borrar
+
+    /// Cambia el título o la fecha de un recordatorio, o lo da por hecho. Lo que es nil se queda como está.
+    func changeReminder(_ identifier: String, title: String? = nil, due: Date? = nil, hasTime: Bool = true, isDone: Bool? = nil) throws {
+        let reminder = try reminder(identifier)
+        if let title { reminder.title = title }
+        if let due { schedule(reminder, due: due, hasTime: hasTime) }
+        if let isDone { reminder.isCompleted = isDone }
+        try store.save(reminder, commit: true)
+    }
+
+    func deleteReminder(_ identifier: String) throws { try store.remove(reminder(identifier), commit: true) }
+
+    private func reminder(_ identifier: String) throws -> EKReminder {
+        guard let reminder = store.calendarItem(withIdentifier: identifier) as? EKReminder else {
+            throw AssistantError("Ya no encuentro ese recordatorio.")
+        }
+        guard reminder.calendar.allowsContentModifications else {
+            throw AssistantError("Ese recordatorio está en una lista que no puedo cambiar.")
+        }
+        return reminder
+    }
+
+    /// Crea un evento con un aviso media hora antes, salvo que dure todo el día.
+    func createEvent(title: String, start: Date, end: Date, isAllDay: Bool, shared: String? = nil) async throws {
+        try await requestEvents()
+        guard let calendar = store.defaultCalendarForNewEvents else {
+            throw AssistantError("No encuentro ningún calendario en la app Calendario. Crea uno e inténtalo de nuevo.")
+        }
+        let event = EKEvent(eventStore: store)
+        event.title = title
+        event.calendar = calendar
+        event.startDate = start
+        event.endDate = end
+        event.isAllDay = isAllDay
+        event.notes = shared.map { "\(Self.mark)\n\(Self.sharedMark)\($0)" } ?? Self.mark
+        if !isAllDay { event.addAlarm(EKAlarm(relativeOffset: -30 * 60)) }
+        try store.save(event, span: .thisEvent)
+    }
+
+    /// Cambia un evento. Al moverlo conserva lo que dura, y si se repite solo cambia esa vez.
+    func changeEvent(_ identifier: String, title: String? = nil, start: Date? = nil, isAllDay: Bool? = nil) throws {
+        let event = try event(identifier)
+        if let title { event.title = title }
+        if let start {
+            // Uno de todo el día al que se le pone hora pasa a durar una hora.
+            let becomesTimed = event.isAllDay && isAllDay == false
+            let length = becomesTimed ? 60 * 60 : event.endDate.timeIntervalSince(event.startDate)
+            event.isAllDay = isAllDay ?? event.isAllDay
+            event.startDate = start
+            event.endDate = start.addingTimeInterval(length)
+        }
+        try store.save(event, span: .thisEvent)
+    }
+
+    /// Borra un evento; si se repite, solo esa vez.
+    func deleteEvent(_ identifier: String) throws { try store.remove(event(identifier), span: .thisEvent) }
+
+    private func event(_ identifier: String) throws -> EKEvent {
+        guard let event = comingEvents().first(where: { Self.identifier(of: $0) == identifier }) else {
+            throw AssistantError("Ya no encuentro ese evento.")
+        }
+        guard event.calendar.allowsContentModifications else {
+            throw AssistantError("Ese evento está en un calendario que no puedo cambiar.")
+        }
+        return event
+    }
+
+    /// Los de hoy y los próximos dos meses, por orden.
+    private func comingEvents() -> [EKEvent] {
+        let today = Calendar.current.startOfDay(for: Date())
+        let end = Calendar.current.date(byAdding: .day, value: 60, to: today)!
+        return store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil)).sorted { $0.startDate < $1.startDate }
+    }
+
+    /// El mismo en todos los dispositivos con el mismo iCloud. Las veces de un evento que se repite se distinguen por la fecha.
+    private static func identifier(of event: EKEvent) -> String {
+        if let shared = sharedIdentifier(event) { return shared }
+        let identifier = event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier
+        return event.hasRecurrenceRules ? "\(identifier)|\(Int((event.occurrenceDate ?? event.startDate).timeIntervalSince1970))" : identifier
+    }
+
     // MARK: - Memoria compartida
 
     /// Pide los permisos que hacen falta para compartir las tareas y los eventos.
     func requestAccess() async throws {
         try await requestReminders()
-        guard try await store.requestFullAccessToEvents() else {
-            throw AssistantError("No tengo permiso para ver tu calendario. Actívalo en Ajustes, Apps, Alfred.")
-        }
+        try await requestEvents()
     }
 
     /// Las tareas pendientes y los eventos de los próximos dos meses. Nil si faltan permisos: no los pide, porque se llama sin la app en pantalla.
     func sharedAgenda() async -> SharedDocument.Agenda? {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
               EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
-        let today = Calendar.current.startOfDay(for: Date())
-        let end = Calendar.current.date(byAdding: .day, value: 60, to: today)!
-        let events = store.events(matching: store.predicateForEvents(withStart: today, end: end, calendars: nil))
-            .sorted { $0.startDate < $1.startDate }.prefix(300)
+        let events = comingEvents().prefix(300)
             .map { event in
                 SharedDocument.Agenda.Event(
                     title: event.title ?? "Sin título", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
@@ -198,8 +273,14 @@ final class AgendaStore {
         }
     }
 
-    private nonisolated static func sharedIdentifier(_ reminder: EKReminder) -> String? {
-        reminder.notes?.split(separator: "\n").first { $0.hasPrefix(sharedMark) }.map { String($0.dropFirst(sharedMark.count)) }
+    private nonisolated static func sharedIdentifier(_ item: EKCalendarItem) -> String? {
+        item.notes?.split(separator: "\n").first { $0.hasPrefix(sharedMark) }.map { String($0.dropFirst(sharedMark.count)) }
+    }
+
+    private func requestEvents() async throws {
+        guard try await store.requestFullAccessToEvents() else {
+            throw AssistantError("No tengo permiso para ver tu calendario. Actívalo en Ajustes, Apps, Alfred.")
+        }
     }
 
     private func requestReminders() async throws {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// En el iPhone, la cara va encima del chat. En el iPad, la cara llena la pantalla y el chat sale por la izquierda.
+/// La cara llena la pantalla y el chat se despliega: en el iPhone sube desde abajo y en el iPad sale por la izquierda.
 struct ConversationView: View {
     let assistant: Assistant
 
@@ -40,9 +40,23 @@ struct ConversationView: View {
         VStack(spacing: 0) {
             face
                 // Con el teclado abierto, la conversación necesita el sitio.
-                .frame(height: isFieldFocused ? 84 : 220)
+                .frame(maxHeight: isFieldFocused ? 84 : isChatOpen ? 180 : 440)
                 .padding(.vertical, 8)
-            conversation
+                .frame(maxHeight: isChatOpen ? nil : .infinity)
+                .contentShape(Rectangle())
+                .simultaneousGesture(drag { if $0 < 0 { isChatOpen = true } })
+            if isChatOpen {
+                VStack(spacing: 0) {
+                    handle
+                    conversation
+                }
+                .overlay(alignment: .top) { Divider() }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                caption
+                    .padding(.horizontal, 24)
+                    .simultaneousGesture(drag { if $0 < 0 { isChatOpen = true } })
+            }
             VStack(spacing: 12) {
                 statusText
                 if isTyping { field } else { buttons }
@@ -51,6 +65,27 @@ struct ConversationView: View {
         }
         .animation(.snappy, value: isFieldFocused)
         .animation(.snappy, value: isTyping)
+        .animation(.snappy, value: isChatOpen)
+    }
+
+    /// El borde del chat en el iPhone: se cierra al tocarlo o al arrastrarlo hacia abajo.
+    private var handle: some View {
+        Capsule()
+            .fill(.tertiary)
+            .frame(width: 40, height: 5)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .contentShape(Rectangle())
+            .onTapGesture { isChatOpen = false }
+            .gesture(drag { if $0 > 0 { isChatOpen = false } })
+            .accessibilityHidden(true)
+    }
+
+    /// Un gesto vertical; avisa con lo que se ha movido, negativo hacia arriba.
+    private func drag(_ action: @escaping (CGFloat) -> Void) -> some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { value in
+            let move = value.translation
+            if abs(move.height) > abs(move.width) { action(move.height) }
+        }
     }
 
     private var wideLayout: some View {
@@ -78,9 +113,11 @@ struct ConversationView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if isWide {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(isChatOpen ? "Ocultar chat" : "Mostrar chat", systemImage: "sidebar.left") { isChatOpen.toggle() }
+        ToolbarItem(placement: .topBarLeading) {
+            Button(isChatOpen ? "Ocultar chat" : "Mostrar chat",
+                   systemImage: isWide ? "sidebar.left" : isChatOpen ? "chevron.down" : "bubble.left.and.text.bubble.right") {
+                isFieldFocused = false
+                isChatOpen.toggle()
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -105,6 +142,7 @@ struct ConversationView: View {
             .font(.title2)
             .multilineTextAlignment(.center)
             .lineLimit(6)
+            .minimumScaleFactor(0.8)
             .frame(maxWidth: 680)
             .accessibilityIdentifier("respuesta")
     }
@@ -147,7 +185,7 @@ struct ConversationView: View {
     private func startTyping() {
         isTyping = true
         if isWide, isChatOpen { isFieldFocused = true }
-        if isWide { isChatOpen = true }
+        isChatOpen = true
     }
 
     private func send() {

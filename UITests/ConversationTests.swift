@@ -94,7 +94,7 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(app.state, .runningBackground, "iOS ha suspendido Alfred")
         capture("10-segundo-plano")
         app.activate()
-        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["Mostrar chat"].tap() }
+        app.buttons["Mostrar chat"].tap()
         sleep(2)
         capture("11-vuelta")
         for pattern in ["(Son las|Es la) .*", "Hoy es .*", "¡Hasta luego!.*", ".*Te recordaré «Comprar pan» mañana a las 17:00.*"] {

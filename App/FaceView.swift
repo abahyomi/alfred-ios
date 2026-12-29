@@ -45,7 +45,7 @@ struct FaceView: View {
     /// Va cambiando de gesto mientras dura cada estado.
     private func gesture() async {
         let (poses, pause): ([FacePose], ClosedRange<Double>) = switch mode {
-        case .resting: (FacePose.resting, 5...5)
+        case .resting: (FacePose.resting, 2.2...4.2)
         case .listening: (FacePose.listening, 2.2...3.2)
         case .thinking: (FacePose.thinking, 1.6...2.2)
         case .speaking: (FacePose.speaking, 1.1...1.8)
@@ -54,7 +54,6 @@ struct FaceView: View {
             withAnimation(.spring(duration: 0.55, bounce: 0.35)) {
                 pose = poses.filter { $0 != pose }.randomElement() ?? poses[0]
             }
-            guard poses.count > 1 else { return }
             try? await Task.sleep(for: .seconds(.random(in: pause)))
         }
     }
@@ -75,7 +74,7 @@ struct FaceView: View {
         return ZStack {
             glow
                 .scaleEffect(1 + 0.04 * sin(time * 3) + mouthSize.height * 0.003)
-                .opacity(mode == .resting ? 0.25 : 1)
+                .opacity(mode == .resting ? 0.75 : 1)
             ZStack {
                 sphere(at: time)
                 features.offset(pose.gaze)
@@ -146,8 +145,8 @@ struct FaceView: View {
         ZStack {
             Capsule()
                 .fill(.white)
-                .frame(width: eye.height < 8 ? 20 : 16.4, height: eye.height)
-                .scaleEffect(y: isBlinking && mode != .resting ? 0.1 : 1)
+                .frame(width: 16.4, height: eye.height)
+                .scaleEffect(y: isBlinking ? 0.1 : 1)
                 .opacity(eye.isSmiling ? 0 : 1)
             Arc(depth: -1)
                 .stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round))
@@ -158,7 +157,6 @@ struct FaceView: View {
                 .frame(width: 20, height: 4.4)
                 .rotationEffect(.degrees(eye.browAngle))
                 .offset(y: -24 + eye.browOffset)
-                .opacity(mode == .resting ? 0 : 1)
         }
         .offset(y: -10)
     }
@@ -178,7 +176,7 @@ struct FaceView: View {
                 .frame(width: size.width, height: size.height)
                 .animation(.easeOut(duration: 0.08), value: mouth)
         } else {
-            Arc(depth: mode == .resting ? 0.2 : 1)
+            Arc(depth: 1)
                 .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .frame(width: 22, height: 6)
         }
@@ -220,14 +218,15 @@ private struct Palette {
         self.dark = color(dark)
     }
 
-    private static let gray = Palette(0xA8B8D4, 0x788DB2, 0x4E6290)
+    /// Los del icono.
+    private static let green = Palette(0xC8FFBE, 0x26C462, 0x066850)
     private static let blue = Palette(0x96ECFF, 0x2E86FF, 0x2638D6)
     private static let violet = Palette(0xE8B2FF, 0x9654F6, 0x4228BE)
     private static let red = Palette(0xFFB096, 0xF53448, 0x9E0C3E)
 
     static func of(_ mode: FaceView.Mode) -> Palette {
         switch mode {
-        case .resting: gray
+        case .resting: green
         case .listening: blue
         case .thinking: violet
         case .speaking: red
