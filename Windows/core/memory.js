@@ -14,7 +14,7 @@ const parseDate = (text) => {
 };
 const isText = (value) => typeof value === 'string' && value.length > 0 && value.length < 20000;
 
-const emptyDocument = (device) => ({ format: FORMAT, device, updatedAt: stamp(new Date(0)), clearedAt: null, messages: [], reminders: [], changes: [], alarms: [], agenda: null });
+const emptyDocument = (device) => ({ format: FORMAT, device, updatedAt: stamp(new Date(0)), clearedAt: null, messages: [], reminders: [], changes: [], alarms: [], lessons: [], agenda: null });
 
 /** Comprueba un documento leído de la carpeta y descarta lo que no se entienda. Devuelve null si no es de Alfred. */
 function readDocument(text) {
@@ -46,6 +46,10 @@ function readDocument(text) {
     alarms: array(json.alarms).filter((each) => isText(each?.id) && isText(each.device) && parseDate(each.at) && parseDate(each.changedAt)).map((each) => ({
       id: each.id, title: isText(each.title) ? each.title : '', at: parseDate(each.at), isOn: each.isOn === true, device: each.device,
       days: array(each.days).filter((day) => Number.isInteger(day) && day > 0 && day < 8), changedAt: parseDate(each.changedAt),
+    })),
+    lessons: array(json.lessons).filter((each) => isText(each?.id) && ['fact', 'order'].includes(each.kind) && isText(each.text)
+      && (each.kind === 'fact' || isText(each.trigger)) && parseDate(each.changedAt)).map((each) => ({
+      id: each.id, kind: each.kind, trigger: isText(each.trigger) ? each.trigger : '', text: each.text, isDeleted: each.isDeleted === true, changedAt: parseDate(each.changedAt),
     })),
     agenda: agenda ? {
       readAt: agenda,
@@ -91,6 +95,8 @@ function merge(documents) {
     reminders: [...latest(sorted, 'reminders').values()],
     changes: [...latest(sorted, 'changes').values()],
     alarms: [...latest(sorted, 'alarms').values()].filter((alarm) => alarm.isOn).map((alarm) => ({ ...alarm, from: sorted.find(({ device }) => device.id === alarm.device)?.device.name ?? null })),
+    /** Lo aprendido y no olvidado, primero lo más antiguo. */
+    lessons: [...latest(sorted, 'lessons').values()].filter((lesson) => !lesson.isDeleted).sort((a, b) => a.changedAt - b.changedAt || (a.id < b.id ? -1 : 1)),
     agenda,
     hasApple: sorted.some(({ device }) => isApple(device)),
     appliesChanges: sorted.some((document) => isApple(document.device) && document.appliesChanges),
@@ -163,6 +169,11 @@ class DeviceDocument {
 
   setAlarm({ id, title, at, days, device = this.data.device.id, isOn = true }, now = new Date()) {
     this.put('alarms', { id, title, at: stamp(at), days, device, isOn }, now, (each) => !each.isOn);
+  }
+
+  /** Aprende, cambia u olvida algo, también si se enseñó en otro dispositivo con el reloj adelantado: `changedAt` es lo que decía allí. */
+  setLesson({ id, kind, trigger, text, isDeleted = false, changedAt }, now = new Date()) {
+    this.put('lessons', { id, kind, trigger, text, isDeleted }, changedAt ? new Date(Math.max(now, +changedAt + 1000)) : now, (each) => each.isDeleted);
   }
 
   /** Sustituye lo que hubiera con ese identificador y olvida lo terminado hace dos meses. */

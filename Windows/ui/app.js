@@ -34,7 +34,7 @@ function paintMessages() {
 }
 
 function paintSettings() {
-  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing } = view.settings;
+  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing, lessons } = view.settings;
   $('sharing').textContent = sharing.problem ?? (sharing.folder
     ? `Alfred comparte la conversación, los recordatorios, las tareas y los eventos en ${sharing.folder}.`
     : 'No encuentro iCloud Drive en este ordenador. Instala iCloud para Windows, inicia sesión y activa iCloud Drive; Alfred lo detectará solo.');
@@ -50,6 +50,11 @@ function paintSettings() {
   $('mail-accounts').replaceChildren(...mail.map((address) => {
     const row = element('li', { textContent: `${address} ` });
     row.append(element('button', { className: 'link', textContent: 'Quitar', ariaLabel: `Quitar ${address}`, onclick: () => alfred.removeMail(address) }));
+    return row;
+  }));
+  $('lessons').replaceChildren(...lessons.map(({ id, kind, trigger, text }) => {
+    const row = element('li', { textContent: kind === 'fact' ? `${text} ` : `«${trigger}»: ${text} ` });
+    row.append(element('button', { className: 'link', textContent: 'Olvidar', ariaLabel: `Olvidar ${trigger || text}`, onclick: () => alfred.forget(id) }));
     return row;
   }));
   $('login').checked = opensAtLogin;

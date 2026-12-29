@@ -35,6 +35,7 @@
   ["di hola y buen trabajo", [["say", "Hola y buen trabajo"]]],
   ["di que descanses y luego dime qué tengo mañana", [["say", "Descanses"], ["ask", "qué tengo mañana"]]],
   ["responde a sus órdenes", [["say", "A sus órdenes"]]],
+  ["que me digas la hora y las tareas", [["ask", "la hora"], ["ask", "las tareas"]]],
   ["dime que todo irá bien", [["say", "Todo irá bien"]]],
   ["dime un chiste", [["ask", "un chiste"]]],
   ["busca las noticias de Canarias", [["ask", "busca las noticias de Canarias"]]],

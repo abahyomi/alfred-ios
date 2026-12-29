@@ -92,8 +92,10 @@ final class LessonsTests: XCTestCase {
         var lesson = Lesson(id: "1", kind: .fact, text: "Vivo en Telde")
         phone.setLesson(lesson, now: Fixture.now)
         XCTAssertEqual(SharedDocument.lessons([phone, pad]).map(\.text), ["Vivo en Telde"])
+        // Con el reloj del iPad atrasado también se olvida.
+        lesson = SharedDocument.lessons([phone, pad])[0]
         lesson.isDeleted = true
-        pad.setLesson(lesson, now: Fixture.now.addingTimeInterval(5))
+        pad.setLesson(lesson, now: Fixture.now.addingTimeInterval(-60))
         XCTAssertEqual(SharedDocument.lessons([phone, pad]), [])
         XCTAssertEqual(SharedDocument(data: pad.data), pad)
         // El documento de una versión antigua no trae este campo.

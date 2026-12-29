@@ -83,6 +83,11 @@ function record(phrases) {
     await say('Sí', 'He borrado el evento «Dentista»');
     await say('Crea un evento cena con Ana mañana a las 9 de la noche', 'He apuntado «Cena con Ana» en tu calendario para mañana a las 21:00');
     assert.deepEqual(own().changes.map((each) => [each.title, each.isDeleted]), [['Dentista', true], ['Cena con Ana', false]]);
+    await say('Aprende que mi madre se llama Ana', 'Aprendido: tu madre se llama Ana');
+    await say('¿Cómo se llama mi madre?', 'Tu madre se llama Ana');
+    await say('Cuando diga modo trabajo, dime la hora y mis tareas', 'Cuando digas «modo trabajo»');
+    await say('Modo trabajo', /(Son las|Es la) .*Beber agua|(Son las|Es la) .*tarea/);
+    await capture('8-aprende');
     await say('Pon una alarma en un minuto', 'Alarma puesta para');
     await page.locator('#alarm').waitFor({ timeout: 80_000 });
     await page.waitForTimeout(500);
@@ -92,6 +97,7 @@ function record(phrases) {
     await page.click('#settings-open');
     await page.waitForTimeout(400);
     await capture('5-ajustes');
+    await page.locator('#lessons li').nth(1).waitFor({ timeout: 3000 });
     await page.locator('#mail-form').scrollIntoViewIfNeeded();
     await page.locator('#clear').scrollIntoViewIfNeeded();
     await capture('7-correo');

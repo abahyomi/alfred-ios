@@ -18,7 +18,7 @@ public struct Lesson: Codable, Equatable, Sendable, Identifiable {
     public var isDeleted: Bool
     public var changedAt: Date
 
-    public init(id: String = UUID().uuidString.lowercased(), kind: Kind, trigger: String = "", text: String, isDeleted: Bool = false, changedAt: Date = Date()) {
+    public init(id: String = UUID().uuidString.lowercased(), kind: Kind, trigger: String = "", text: String, isDeleted: Bool = false, changedAt: Date = .distantPast) {
         self.id = id
         self.kind = kind
         self.trigger = trigger
@@ -225,6 +225,9 @@ public struct Lessons {
     private static func imperative(_ pieces: [Piece]) -> String {
         var pieces = pieces
         while pieces.count > 1, drop(duties, from: &pieces) {}
+        // "Que me digas la hora"
+        let keys = pieces.prefix(3).map(\.key)
+        if keys.count > 1, keys[0] == "que", forms[keys[1]] != nil || (keys.count > 2 && keys[1] == "me" && forms[keys[2]] != nil) { pieces.removeFirst() }
         let isMine = pieces.count > 1 && pieces[0].key == "me"
         if let form = forms[pieces[isMine ? 1 : 0].key] {
             let raw = isMine ? form.1 : form.0

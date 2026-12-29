@@ -190,6 +190,7 @@ function start() {
     settings: {
       hasKey: Boolean(settings.exaKey), mail: settings.mailAccounts.map(({ address }) => address), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
       shortcut: globalShortcut.isRegistered(SHORTCUT), version: app.getVersion(), sharing: shared.status,
+      lessons: shared.memory.lessons.map(({ id, kind, trigger, text }) => ({ id, kind, trigger, text })),
     },
   });
 
@@ -315,6 +316,11 @@ function start() {
     },
     audio: (samples) => { if (listener.mode !== 'off') engine.send({ type: 'audio', samples }); },
     played: (id) => speaker.settle(id),
+    forget: (id) => {
+      const lesson = shared.memory.lessons.find((each) => each.id === id);
+      if (lesson) shared.own.setLesson({ ...lesson, isDeleted: true });
+      paint();
+    },
     clear: () => { shared.own.clearMessages(); paint(); },
     opensAtLogin: (value) => { app.setLoginItemSettings({ openAtLogin: value === true, args: ['--oculto'] }); paint(); },
   };

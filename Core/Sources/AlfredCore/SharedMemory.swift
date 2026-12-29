@@ -250,7 +250,8 @@ public struct SharedDocument: Codable, Equatable, Sendable {
     public mutating func setLesson(_ lesson: Lesson, now: Date = Date()) {
         var lesson = lesson
         let all = lessons ?? []
-        lesson.changedAt = max(now, all.first { $0.id == lesson.id }?.changedAt.addingTimeInterval(1) ?? now)
+        // El otro dispositivo puede tener el reloj adelantado.
+        lesson.changedAt = max(now, lesson.changedAt.addingTimeInterval(1), all.first { $0.id == lesson.id }?.changedAt.addingTimeInterval(1) ?? now)
         lessons = (all.filter { $0.id != lesson.id && (!$0.isDeleted || $0.changedAt > now.addingTimeInterval(-60 * 86400)) } + [lesson]).sorted { $0.id < $1.id }
         updatedAt = now
     }
