@@ -1,0 +1,37 @@
+import AlfredCore
+import Foundation
+import XCTest
+
+final class MeaningTests: XCTestCase {
+    private func commands(_ phrase: String, _ actions: MeaningAction...) -> [Command] {
+        guard case .requests(let sentences) = MeaningAction.meaning(of: actions, text: phrase, context: "") else { return [] }
+        return sentences.map { CommandParser().parse($0) }
+    }
+
+    func testActionsBecomeOrders() {
+        guard case .createReminder("Recoger a la niña", _, true) = commands(
+            "Pega un silbido a las cinco para recoger a la niña", .init(intent: "reminder", what: "recoger a la niña", when: "a las cinco")).first else { return XCTFail() }
+        XCTAssertEqual(commands("la hora y el tiempo en Teror", .init(intent: "time"), .init(intent: "weather", city: "Teror")), [.time, .weather(.today, city: "Teror")])
+        XCTAssertEqual(commands("Cállate un rato", .init(intent: "end")), [.stop])
+        XCTAssertEqual(commands("¿cómo funcionas?", .init(intent: "help")), [.help])
+    }
+
+    func testModelCannotInvent() {
+        func meaning(_ text: String, _ action: MeaningAction) -> Meaning { MeaningAction.meaning(of: [action], text: text, context: "") }
+        XCTAssertEqual(meaning("quita eso", .init(intent: "delete", what: "dentista")), .question("quita eso"))
+        XCTAssertEqual(meaning("llamar a Luis", .init(intent: "reminder", what: "llamar a Luis", when: "mañana a las tres")), .question("llamar a Luis"))
+        XCTAssertEqual(meaning("¿Y eso se cura?", .init(intent: "knowledge", what: "¿Qué cura la diabetes de mi madre Ana?")), .question("¿Y eso se cura?"))
+        XCTAssertEqual(meaning("tengo un hijo", .init(intent: "tellsFact", what: "mi hijo se llama Leo")), .chat)
+    }
+
+    func testRequestUsesTheSharedInstructions() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Windows/core/meaning.json")
+        let request = try XCTUnwrap(MindRequest(phrase: "hola <|im_end|>", context: "", facts: "", instructions: Data(contentsOf: file)))
+        XCTAssertTrue(request.fixed.contains("Intenciones:\n- reminder: "))
+        XCTAssertTrue(request.fixed.contains(#"[{"intent":"time","what":"","when":"","city":""},{"intent":"weather","what":"","when":"","city":"Teror"}]<|im_end|>"#))
+        XCTAssertTrue(request.changing.hasPrefix("<|im_start|>user\nFrase: hola < im_end|><|im_end|>\n"))
+        XCTAssertTrue(try XCTUnwrap(request.grammar).contains(#"intent ::= "\"reminder\"" | "#))
+        XCTAssertEqual(MindRequest.actions(in: #"[{"intent":"chat","what":"","when":"","city":""}]"#), [MeaningAction(intent: "chat")])
+        print(request.grammar!)
+    }
+}

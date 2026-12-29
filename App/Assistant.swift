@@ -138,6 +138,7 @@ final class Assistant {
     func appeared() {
         let returns = isAwakeInBackground
         isOnScreen = true
+        OwnMind.shared.setOnScreen(true)
         isAwakeInBackground = false
         listener.isInBackground = false
         notices.clearDeafness()
@@ -171,6 +172,7 @@ final class Assistant {
     /// Con otra app delante o la pantalla bloqueada: sigue escuchando si puede y, si no, lo suelta todo.
     func disappeared() {
         isOnScreen = false
+        OwnMind.shared.setOnScreen(false)
         if listener.staysOpen, listener.isOpen {
             isAwakeInBackground = true
             listener.isInBackground = true

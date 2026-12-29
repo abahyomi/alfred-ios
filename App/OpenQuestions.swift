@@ -12,6 +12,14 @@ enum OpenQuestions {
         var parts: [String] = []
         if let previous { parts.append("Pregunta anterior: \(previous.question)\nTu respuesta: \(previous.answer.prefix(300))") }
         parts.append(notes(facts))
+        if !hasApple {
+            // El modelo propio es pequeño y de memoria se inventaría cosas: solo lee lo encontrado.
+            guard let context, !context.isEmpty else { return nil }
+            let text = await own("Información de Wikipedia:\n\(context.prefix(3500))\n\nPregunta: \(question)", instructions: """
+                Responde en una o dos frases solo con la información que te doy. Si la respuesta no está en ella, contesta únicamente: NO ESTÁ.
+                """)
+            return text?.uppercased().contains("NO ESTÁ") == true ? nil : text
+        }
         if let context, !context.isEmpty { parts.append("Información de Wikipedia:\n\(context)") }
         return await respond(to: question, with: parts, instructions: """
             Responde en dos o tres frases. Si te doy información, básate en ella solo si responde a la pregunta. Si no sabes algo o depende \
@@ -41,21 +49,36 @@ enum OpenQuestions {
         return known.isEmpty ? "" : "Lo que la persona te ha enseñado, por si viene al caso:\n\(known)"
     }
 
-    private static func respond(to question: String, with parts: [String], instructions: String, needsParts: Bool = false) async -> String? {
+    private static let role = "Eres Alfred, un asistente personal de voz. Hablas de tú y respondes en español, sin listas ni formato, porque se lee en voz alta."
+
+    private static var hasApple: Bool {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            guard case .available = SystemLanguageModel.default.availability else { return nil }
-            let role = "Eres Alfred, un asistente personal de voz. Hablas de tú y respondes en español, sin listas ni formato, porque se lee en voz alta. \(instructions)"
-            let given = parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
+        #endif
+        return false
+    }
+
+    /// Con el modelo propio de Alfred, si se ha descargado.
+    private static func own(_ prompt: String, instructions: String) async -> String? {
+        let reply = await OwnMind.shared.respond(to: MindRequest(system: "\(role) \(instructions)", prompt: prompt))
+        let text = reply?.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+
+    private static func respond(to question: String, with parts: [String], instructions: String, needsParts: Bool = false) async -> String? {
+        let given = parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability {
             // Si con todo no puede, porque no cabe o por prudencia, lo intenta solo con la pregunta.
             for prompt in given.isEmpty ? [question] : ["\(given)\n\nPregunta: \(question)", "Pregunta: \(question)"].prefix(needsParts ? 1 : 2) {
                 if Task.isCancelled { return nil }
-                if let text = try? await LanguageModelSession(instructions: role).respond(to: prompt).content, !text.isEmpty {
+                if let text = try? await LanguageModelSession(instructions: "\(role) \(instructions)").respond(to: prompt).content, !text.isEmpty {
                     return text.replacingOccurrences(of: "*", with: "")
                 }
             }
+            return nil
         }
         #endif
-        return nil
+        return await own(given.isEmpty ? question : "\(given)\n\nPregunta: \(question)", instructions: instructions)
     }
 }

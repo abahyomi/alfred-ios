@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         dispositivo: ${{ fromJSON(inputs.dispositivos || '["iPhone", "iPad"]') }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -37,6 +37,18 @@ jobs:
           path: Voice
           key: ${{ hashFiles('preparar-voz.sh') }}
       - run: ./preparar-voz.sh
+      - uses: actions/cache/restore@v6
+        id: llama
+        with:
+          path: Llama
+          key: llama-${{ hashFiles('preparar-llama.sh') }}
+      - run: ./preparar-llama.sh
+      # Se guarda ya, aunque luego falle algo: tarda mucho en compilarse.
+      - uses: actions/cache/save@v6
+        if: steps.llama.outputs.cache-hit != 'true'
+        with:
+          path: Llama
+          key: llama-${{ hashFiles('preparar-llama.sh') }}
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Preparar el simulador
@@ -54,6 +66,9 @@ jobs:
             xcrun simctl privacy "$SIM" grant "$permiso" com.alfred.asistente
           done
       - name: Probar
+        env:
+          # Lo que empieza por TEST_RUNNER_ llega a las pruebas sin ese principio.
+          TEST_RUNNER_CON_INTELIGENCIA: ${{ inputs.prueba == 'testOwnMind' && '1' || '' }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build ${{ inputs.prueba && format('-only-testing:AlfredUITests/ConversationTests/{0}', inputs.prueba) || '' }} -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt

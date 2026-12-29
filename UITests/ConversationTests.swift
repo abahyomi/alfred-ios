@@ -203,6 +203,28 @@ final class ConversationTests: XCTestCase {
         if allow.waitForExistence(timeout: 10) { allow.tap() }
     }
 
+    /// Descarga la inteligencia propia y entiende frases que las reglas no saben. Solo se lanza a propósito: ocupa más de un giga.
+    func testOwnMind() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["CON_INTELIGENCIA"] == "1")
+        launch(hearing: "")
+        app.buttons["Ajustes"].tap()
+        let download = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Descargar'")).firstMatch
+        find(download)
+        download.tap()
+        sleep(5)
+        capture("16-descarga")
+        let isReady = app.buttons["Quitarla"].waitForExistence(timeout: 900)
+        capture("16-inteligencia")
+        XCTAssertTrue(isReady)
+        app.buttons["Listo"].tap()
+        sleep(60)
+        ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", meanwhile: allowNotifications)
+        ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña")
+        ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}")
+        sleep(30)
+        capture("16-entiende")
+    }
+
     /// Al elegir una voz se oye una muestra y queda guardada.
     func testChoosesVoice() {
         launch(hearing: "")

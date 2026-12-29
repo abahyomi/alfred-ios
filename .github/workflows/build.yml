@@ -34,7 +34,7 @@ jobs:
     env:
       # La de macos-15 trae también versiones antiguas de Xcode.
       DEVELOPER_DIR: ${{ inputs.maquina == 'macos-15' && '/Applications/Xcode_26.3.app' || '/Applications/Xcode.app' }}
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -44,6 +44,18 @@ jobs:
           path: Voice
           key: ${{ hashFiles('preparar-voz.sh') }}
       - run: ./preparar-voz.sh
+      - uses: actions/cache/restore@v6
+        id: llama
+        with:
+          path: Llama
+          key: llama-${{ hashFiles('preparar-llama.sh') }}
+      - run: ./preparar-llama.sh
+      # Se guarda ya, aunque luego falle algo: tarda mucho en compilarse.
+      - uses: actions/cache/save@v6
+        if: steps.llama.outputs.cache-hit != 'true'
+        with:
+          path: Llama
+          key: llama-${{ hashFiles('preparar-llama.sh') }}
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Compilar sin firma

@@ -5,31 +5,15 @@ import FoundationModels
 #endif
 
 /// Entiende frases libres con el modelo de Apple Intelligence, que es gratuito y no saca nada del dispositivo.
-/// Las convierte en peticiones que `CommandParser` conoce. Devuelve nil si no hay modelo.
+/// Donde no existe, con el modelo propio de Alfred, si se ha descargado.
+/// Las convierte en peticiones que `CommandParser` conoce. Devuelve nil si no hay ninguno.
 enum Interpreter {
-    enum Meaning {
-        /// Una o varias cosas que Alfred sabe hacer.
-        case requests([String])
-        /// Un dato que la persona le cuenta para que lo recuerde.
-        case fact(String)
-        /// Conversación sin más: no hay nada que buscar.
-        case chat
-        /// Una pregunta sobre el mundo, entera aunque la persona haya dicho «¿y cuántos años tiene?».
-        case question(String)
-        /// Hay que pensar con su agenda, sus tareas y el tiempo: «¿me da tiempo a ir al gimnasio?».
-        case advice
-        /// Busca algo concreto entre lo que tiene apuntado.
-        case find(String)
-        /// Algo que Alfred no puede hacer.
-        case unable
-    }
-
     /// `context` es lo último que se ha dicho, para entender «mejor a las seis». `search`, lo último que se buscó en internet.
     /// `facts`, lo que la persona le ha enseñado.
     static func meaning(of text: String, context: String, search: Exchange? = nil, facts: [Lesson]) async -> Meaning? {
+        let found = search.map { "\($0.question) \($0.answer)" } ?? ""
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            guard case .available = SystemLanguageModel.default.availability else { return nil }
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability {
             let rules = """
                 Interpretas lo que una persona le dice en español a Alfred, su asistente de voz. No respondes: eliges qué quiere que haga. \
                 Guíate por el sentido y por la conversación anterior, no por las palabras exactas: cada persona llama a las cosas a su manera. \
@@ -71,17 +55,36 @@ enum Interpreter {
                     .respond(to: "Frase: \(text)", generating: Interpretation.self, options: options).content
             }
             guard let result else { return nil }
-            return result.meaning(of: text, context: context, search: search)
+            return MeaningAction.meaning(of: result.actions.map(\.plain), text: text, context: context, search: found)
         }
         #endif
-        return nil
+        guard let request = await OwnMind.understanding(text, context: context, facts: notes(facts)),
+              let reply = await OwnMind.shared.respond(to: request), let actions = MindRequest.actions(in: reply) else { return nil }
+        return MeaningAction.meaning(of: actions, text: text, context: context, search: found)
     }
 
     /// Carga el modelo mientras la persona habla, para que conteste antes.
     static func prepare() {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { LanguageModelSession().prewarm() }
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return LanguageModelSession().prewarm() }
         #endif
+        Task { @MainActor in OwnMind.shared.prepare() }
+    }
+
+    /// Este dispositivo no puede tener la inteligencia de Apple, ni encendiéndola.
+    static var isUnsupported: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            #if targetEnvironment(simulator)
+            if case .available = SystemLanguageModel.default.availability { return false }
+            return true
+            #else
+            if case .unavailable(.deviceNotEligible) = SystemLanguageModel.default.availability { return true }
+            return false
+            #endif
+        }
+        #endif
+        return true
     }
 
     /// Por qué no está la inteligencia de Apple, con palabras para los ajustes. Nil si funciona.
@@ -144,72 +147,19 @@ private struct Interpretation {
         @Guide(description: "Solo para weather: la ciudad")
         var city: String
 
-        var planned: PlannedAction? {
-            let kind: PlannedAction.Kind? = switch intent {
-            case .reminder: .reminder
-            case .newEvent: .newEvent
-            case .alarm: .alarm
-            case .alarms: .alarms
-            case .tasks: .tasks
-            case .events: .events
-            case .agenda: .agenda
-            case .weather: .weather
-            case .mail: .mail
-            case .whatsapp: .chats
-            case .time: .time
-            case .date: .date
-            case .change: .change
-            case .delete: .delete
-            case .complete: .complete
-            case .find, .advice, .tellsFact, .generalKnowledge, .smallTalk, .endConversation, .impossible: nil
+        /// Con los nombres de meaning.json, que comparten el modelo propio y Windows.
+        var plain: MeaningAction {
+            let name = switch intent {
+            case .generalKnowledge: "knowledge"
+            case .smallTalk: "chat"
+            case .endConversation: "end"
+            default: String(describing: intent)
             }
-            return kind.map { PlannedAction(kind: $0, what: what, when: when, city: city) }
+            return MeaningAction(intent: name, what: what, when: when, city: city)
         }
     }
 
     @Guide(description: "Lo que hay que hacer, en orden. Casi siempre es una sola cosa", .count(1...4))
     var actions: [Action]
-
-    func meaning(of text: String, context: String, search: Exchange?) -> Interpreter.Meaning {
-        let said = Set(Self.words(text))
-        // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
-        let heard = said.union(Self.words(context))
-        let planned = actions.filter { action in
-            switch action.intent {
-            case .change, .delete, .complete: !action.what.isEmpty && Self.isMostly(action.what, in: heard) && Self.isMostly(action.when, in: heard)
-            case .reminder, .newEvent, .alarm: Self.isMostly(action.when, in: heard)
-            default: true
-            }
-        }.compactMap(\.planned?.sentence)
-        var seen: Set<String> = []
-        // A veces repite la misma acción.
-        if !planned.isEmpty { return .requests(planned.filter { seen.insert($0).inserted }) }
-        if actions.contains(where: { $0.intent == .advice }) { return .advice }
-        guard let first = actions.first else { return .question(text) }
-        switch first.intent {
-        case .find where !first.what.isEmpty: return .find(first.what)
-        case .tellsFact:
-            return !first.what.isEmpty && Self.words(first.what).allSatisfy(said.contains) ? .fact(first.what) : .chat
-        case .smallTalk: return .chat
-        case .endConversation: return .requests(["para"])
-        case .impossible: return .unable
-        case .generalKnowledge:
-            // Lo que se busca sale del dispositivo: solo puede llevar palabras de esta frase o de la búsqueda anterior, no de la agenda.
-            let allowed = said.union(Self.words("\(search?.question ?? "") \(search?.answer ?? "")"))
-            let whole = Self.words(first.what)
-            return .question(whole.count > 1 && whole.allSatisfy(allowed.contains) ? first.what : text)
-        default: return .question(text)
-        }
-    }
-
-    /// Admite alguna palabra distinta, como «comprar» en vez de «comprado».
-    private static func isMostly(_ text: String, in known: Set<String>) -> Bool {
-        let words = words(text).filter { $0.count > 2 || $0.contains(where: \.isNumber) }
-        return words.filter { word in known.contains { $0 == word || (word.count > 4 && $0.hasPrefix(word.prefix(4))) } }.count * 2 >= words.count
-    }
-
-    private static func words(_ text: String) -> [String] {
-        text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-    }
 }
 #endif

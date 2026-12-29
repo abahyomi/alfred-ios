@@ -24,10 +24,11 @@ struct SettingsView: View {
                     NavigationLink { LessonsView(assistant: assistant) } label: {
                         LabeledContent("Lo que he aprendido", value: assistant.lessons.count.formatted())
                     }
-                    LabeledContent("Inteligencia de Apple", value: Interpreter.problem == nil ? "Activa" : "No disponible")
+                    if !hasOwnMind { LabeledContent("Inteligencia de Apple", value: Interpreter.problem == nil ? "Activa" : "No disponible") }
                 } footer: {
-                    Text(Interpreter.problem ?? "Alfred la usa para entenderte por el sentido. Es gratis y no saca nada del dispositivo.")
+                    if !hasOwnMind { Text(Interpreter.problem ?? "Alfred la usa para entenderte por el sentido. Es gratis y no saca nada del dispositivo.") }
                 }
+                if hasOwnMind { ownMind }
                 sharing
                 internet
                 MailSettings()
@@ -56,6 +57,36 @@ struct SettingsView: View {
         }
         // Al volver de los ajustes de iOS puede haber voces nuevas.
         .onChange(of: phase, initial: true) { systemVoices = Speaker.systemVoices }
+    }
+
+    // MARK: - Inteligencia propia
+
+    private let hasOwnMind = Interpreter.isUnsupported && OwnMind.fits
+
+    private var ownMind: some View {
+        let mind = OwnMind.shared
+        return Section {
+            switch mind.state {
+            case .none, .failed:
+                Button("Descargar (\(OwnMind.size.formatted(.byteCount(style: .file))))") { mind.download() }
+            case .downloading(let progress):
+                ProgressView("Descargando, \(progress) %", value: Double(progress), total: 100)
+                Button("Parar la descarga", role: .destructive) { mind.remove() }
+            case .checking:
+                ProgressView("Comprobando la descarga…")
+            case .ready:
+                LabeledContent("Estado", value: "Activa")
+                Button("Quitarla", role: .destructive) { mind.remove() }
+            }
+        } header: {
+            Text("Inteligencia propia")
+        } footer: {
+            switch mind.state {
+            case .failed(let problem): Text(problem)
+            case .downloading: Text("Necesita wifi. Sigue aunque bloquees el teléfono o uses otra app.")
+            default: Text("Con ella, Alfred te entiende por el sentido de lo que dices, charla y te aconseja con tu agenda. Es gratis y no saca nada del dispositivo. Con la pantalla bloqueada u otra app delante, te entiende con sus propias reglas. Es Qwen3, de Alibaba (licencia Apache 2.0).")
+            }
+        }
     }
 
     // MARK: - Segundo plano

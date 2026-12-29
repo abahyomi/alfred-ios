@@ -19,9 +19,14 @@ targets:
       - path: Voice
         type: folder
         buildPhase: resources
+      # Las instrucciones para entender frases, compartidas con Windows.
+      - path: Windows/core/meaning.json
+        buildPhase: resources
     dependencies:
       - package: AlfredCore
       - package: sherpa-onnx
+      - framework: Llama/llama.xcframework
+        embed: true
     settings:
       SWIFT_VERSION: "5.0"
       PRODUCT_BUNDLE_IDENTIFIER: com.alfred.asistente
@@ -31,8 +36,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Alfred
-        CFBundleShortVersionString: "1.12"
-        CFBundleVersion: "12"
+        CFBundleShortVersionString: "1.13"
+        CFBundleVersion: "13"
         CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
         UIBackgroundModes: [audio, fetch]
