@@ -34,9 +34,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          exec 2> >(tee errores.txt >&2)
+          trap 'tail -3 errores.txt | sed "s/^/::error::/"; tr "\n" " " < archivos | sed "s/^/::error::/"' ERR
           mkdir motor
-          gh release view -R ggml-org/llama.cpp --json assets --jq '.assets[].name' | grep -E 'bin-ubuntu-x64\.(zip|tar\.gz)$' | head -1 > nombre
-          gh release download -R ggml-org/llama.cpp -p "$(cat nombre)"
+          # La última versión puede estar aún sin archivos.
+          for version in $(gh release list -R ggml-org/llama.cpp -L 10 --json tagName --jq '.[].tagName'); do
+            gh release view "$version" -R ggml-org/llama.cpp --json assets --jq '.assets[].name' > archivos
+            grep -E 'ubuntu.*x64' archivos | grep -vE 'vulkan|rocm|cuda|sycl|openvino|hip' | head -1 > nombre || true
+            [ -s nombre ] && break
+          done
+          gh release download "$version" -R ggml-org/llama.cpp -p "$(cat nombre)"
           case "$(cat nombre)" in *.zip) unzip -q "$(cat nombre)" -d motor ;; *) tar xzf "$(cat nombre)" -C motor ;; esac
       - name: Evaluar
         run: |
