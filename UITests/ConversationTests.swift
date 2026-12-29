@@ -80,6 +80,56 @@ final class ConversationTests: XCTestCase {
         capture("9-icono")
     }
 
+    /// Crea, cambia y borra eventos y recordatorios, y siempre pregunta antes de borrar.
+    func testChangesAgenda() {
+        launch(hearing: "")
+        ask("Ponme una cita con el dentista mañana a las 10", expecting: "He apuntado «Cita con el dentista» en tu calendario para mañana a las 10:00")
+        ask("Pasa la cita con el dentista a las 11", expecting: "El evento «Cita con el dentista» queda para mañana a las 11:00")
+        ask("¿Qué eventos tengo mañana?", expecting: "Cita con el dentista a las 11:00")
+        ask("bórralo", expecting: "¿Borro el evento «Cita con el dentista»")
+        ask("no", expecting: "no borro nada")
+        ask("Cancela la cita con el dentista", expecting: "¿Borro el evento «Cita con el dentista», mañana a las 11:00")
+        ask("sí", expecting: "He borrado el evento «Cita con el dentista»")
+        ask("Recuérdame regar las plantas mañana a las 9", expecting: "Te recordaré «Regar las plantas» mañana a las 9:00", meanwhile: allowNotifications)
+        ask("Cambia el recordatorio de regar las plantas a las 12", expecting: "El recordatorio «Regar las plantas» queda para mañana a las 12:00")
+        capture("12-cambios")
+        ask("Borra el recordatorio de regar las plantas", expecting: "¿Borro el recordatorio «Regar las plantas»")
+        ask("sí", expecting: "He borrado el recordatorio «Regar las plantas»")
+    }
+
+    /// El simulador no siempre pregunta por el permiso de las alarmas: basta con que se ponga o lo explique.
+    func testSetsAlarm() {
+        launch(hearing: "")
+        ask("Pon una alarma en 2 minutos", expecting: "Alarma puesta para|No tengo permiso para poner alarmas", meanwhile: allowNotifications)
+        capture("13-alarma")
+        guard reply(matching: ".*Alarma puesta.*").exists else { return }
+        app.terminate()
+        sleep(125)
+        capture("13-alarma-sonando")
+        launch(hearing: "")
+        ask("¿Qué alarmas tengo?", expecting: "No tienes ninguna alarma puesta")
+    }
+
+    /// Pospone un recordatorio desde el propio aviso.
+    func testAnswersFromNotice() {
+        launch(hearing: "")
+        ask("En un minuto recuérdame sacar la pizza", expecting: "Te recordaré «Sacar la pizza»", meanwhile: allowNotifications)
+        app.terminate()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let notice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sacar la pizza'")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 90))
+        notice.press(forDuration: 1.5)
+        let later = springboard.buttons["En 1 hora"]
+        let isOffered = later.waitForExistence(timeout: 10)
+        capture("14-botones")
+        XCTAssertTrue(isOffered, "El aviso no enseña los botones")
+        later.tap()
+        sleep(8)
+        launch(hearing: "")
+        ask("Borra el recordatorio de sacar la pizza", expecting: "¿Borro el recordatorio «Sacar la pizza», (hoy|mañana) a las")
+        ask("sí", expecting: "He borrado")
+    }
+
     /// Con el oído propio: responde a su nombre con la app fuera de la pantalla.
     func testAnswersInBackground() {
         app.launchEnvironment["SONIDO_SIMULADO"] = "20:Alfred, ¿qué hora es?|12:¿Qué día es hoy?|12:chao|8:Alfred, recuérdame comprar pan mañana a las cinco"

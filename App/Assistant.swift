@@ -65,6 +65,14 @@ final class Assistant {
     private let agenda = AgendaStore()
     private let notices = ReminderNotices()
     private let weather = WeatherService()
+    @ObservationIgnored private lazy var planner = Planner(
+        agenda: agenda, notices: notices,
+        alarms: { [weak self] in self.map { SharedDocument.alarms($0.otherMemories + [$0.memory]) } ?? [] },
+        deviceName: { [weak self] id in
+            guard let self, id != memory.device.id else { return nil }
+            return otherMemories.first { $0.device.id == id }?.device.name ?? "otro dispositivo"
+        },
+        saveAlarm: { [weak self] in self?.save($0) })
     private var work: Task<Void, Never>?
     private var isOnScreen = false
     /// Fuera de la pantalla, pero todavía con el micrófono abierto.
@@ -92,6 +100,8 @@ final class Assistant {
     /// Los otros dispositivos con los que comparte.
     private(set) var otherDevices: [String] = []
     private var memory = LocalMemory.load(device: SharedFolder.device)
+    /// Lo último que se leyó de los otros dispositivos.
+    private var otherMemories: [SharedDocument] = []
     private var isExchanging = false
     /// Ha habido algo nuevo mientras se compartía: hay que repetir.
     private var hasNews = false
@@ -104,6 +114,12 @@ final class Assistant {
         listener.onPartial = { [weak self] text in self?.partialText = text }
         listener.onFinish = { [weak self] text in self?.heard(text) }
         listener.onInterruption = { [weak self] canResume in self?.interrupted(canResume: canResume) }
+        notices.onResponse = { [weak self] response, identifier, title in
+            guard let self else { return }
+            let text = await planner.answerNotice(response, id: identifier, title: title)
+            if let text { notices.confirm(text) }
+            await exchangeMemory()
+        }
         speaker.onMouth = { [weak self] shape in self?.mouth = shape }
         speaker.onFinish = { [weak self] in
             guard let self, state == .speaking else { return }
@@ -143,7 +159,8 @@ final class Assistant {
     func updateNotices() async {
         await exchangeMemory()
         await notices.update(with: await agenda.alfredReminders())
-        notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier)))
+        notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier) + notices.delivered()))
+        await planner.updateAlarms()
     }
 
     /// Con otra app delante o la pantalla bloqueada: sigue escuchando si puede y, si no, lo suelta todo.
@@ -303,7 +320,7 @@ final class Assistant {
     private func heard(_ text: String) {
         guard state == .listening else { return }
         // Un "vale" suelto no pide nada: se sigue escuchando sin interrumpir.
-        if text.isEmpty || (pendingReminder == nil && CommandParser().parse(text) == .acknowledgment) {
+        if text.isEmpty || (pendingReminder == nil && !planner.isWaiting && CommandParser().parse(text) == .acknowledgment) {
             keepListening()
         } else if isAwakeInBackground, !wasCalled, !isMeantForAlfred(text) {
             endConversation()
@@ -314,9 +331,13 @@ final class Assistant {
 
     /// En segundo plano, lo que se oye después de una respuesta puede ser la tele u otra persona: no se busca en internet.
     private func isMeantForAlfred(_ text: String) -> Bool {
-        guard pendingReminder == nil, unfinishedRequest == nil else { return true }
-        if case .question = CommandParser().parse(text, after: lastCommand) { return CommandParser.isClearQuestion(text) }
-        return true
+        guard pendingReminder == nil, unfinishedRequest == nil, !planner.isWaiting else { return true }
+        return switch CommandParser().parse(text, after: lastCommand) {
+        case .question: CommandParser.isClearQuestion(text)
+        // «Cambia eso»: lo puede haber dicho cualquiera.
+        case .edit(let query, _): query.isSure || query.isLast
+        default: true
+        }
     }
 
     private func answer(_ reply: Reply) {
@@ -366,6 +387,12 @@ final class Assistant {
         Task { await exchangeMemory() }
     }
 
+    private func save(_ alarm: SharedDocument.Alarm) {
+        memory.setAlarm(alarm)
+        LocalMemory.save(memory)
+        Task { await exchangeMemory() }
+    }
+
     /// Empieza a compartir en la carpeta elegida, con lo que ya se ha hablado.
     func share(in folder: URL) async {
         do {
@@ -388,6 +415,7 @@ final class Assistant {
         sharing?.cancel()
         sharingProblem = nil
         otherDevices = []
+        otherMemories = []
         await SharedFolder.shared.forget()
     }
 
@@ -421,6 +449,13 @@ final class Assistant {
             if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
             let others = try await SharedFolder.shared.exchange(memory)
             guard isSharing else { return }
+            otherMemories = others
+            let plan = ChangePlan(own: memory, others: others)
+            if plan.known != memory.changes, try await agenda.apply(plan.apply) {
+                memory.setChanges(plan.known)
+                if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
+                _ = try await SharedFolder.shared.exchange(memory)
+            }
             if let known = try await agenda.importReminders(own: memory, others: others), known != memory.reminders {
                 memory.setReminders(known)
                 if let agenda = await agenda.sharedAgenda() { memory.setAgenda(agenda) }
@@ -466,6 +501,8 @@ final class Assistant {
         do {
             if let pending = pendingReminder {
                 pendingReminder = nil
+                if case .edit(let query, .delete) = CommandParser().parse(question), query.isLast,
+                   let text = try await planner.change(query, .delete) { return Reply(text: text) }
                 if let when = CommandParser().reminderDate(in: question, day: pending.day) {
                     try agenda.reschedule(pending.identifier, due: when.date, hasTime: when.hasTime)
                     if !when.hasTime { pendingReminder = (pending.identifier, pending.title, when.date) }
@@ -485,6 +522,7 @@ final class Assistant {
                     return Reply(text: notice + next.text, sources: next.sources, offersSearch: next.offersSearch)
                 }
             }
+            if planner.isWaiting, let text = try await planner.answer(question) { return Reply(text: text) }
             let text: String
             var question = question
             var command = CommandParser().parse(question, after: lastCommand)
@@ -494,6 +532,11 @@ final class Assistant {
                     question = "\(start) \(question)"
                     command = CommandParser().parse(question)
                 }
+            }
+            if case .edit(let query, let change) = command {
+                if let text = try await planner.change(query, change) { return Reply(text: text) }
+                // «Cambia dólares a euros» no habla de nada apuntado.
+                command = .question(question)
             }
             // Las reglas son inmediatas; el modelo solo interviene si no reconocen la frase.
             if case .question = command, !CommandParser.isClearQuestion(question) {
@@ -523,10 +566,18 @@ final class Assistant {
                     return Reply(text: "¿Qué quieres que te recuerde?")
                 }
                 let identifier = try await agenda.createReminder(title: title, due: due, hasTime: hasTime)
+                planner.last = (.reminder, identifier)
                 if !hasTime { pendingReminder = (identifier, title, due) }
                 var warning = ""
                 if hasTime, let due { warning = await notify(identifier, title: title, at: due) }
                 text = builder.created(title: title, due: due, hasTime: hasTime) + warning
+            case .createEvent(let title, let start, let hasTime, let minutes):
+                text = try await planner.createEvent(title: title, start: start, hasTime: hasTime, minutes: minutes)
+            case .createAlarm(let title, let date, let days):
+                text = try await planner.createAlarm(title: title, at: date, days: days)
+            case .alarms: text = planner.listAlarms()
+            case .edit(let query, let change):
+                text = try await planner.change(query, change) ?? builder.notFound(query)
             case .time: text = builder.currentTime()
             case .date: text = builder.currentDate()
             case .greeting: text = ReplyBuilder.greeting(for: question)
