@@ -21,7 +21,7 @@ La misma cara, voz y forma de entender que en iPhone y iPad, con la memoria comp
 - Avisa de los recordatorios con hora mientras está en marcha. Se abre solo al encender el ordenador; se quita en los ajustes.
 - No puede leer Calendario ni Recordatorios de Apple: sabe lo que dejó escrito el iPhone o el iPad la última vez que se abrió Alfred.
 - Lo que se pide o se cambia aquí llega al iPhone cuando se abre Alfred allí o cuando iOS lo despierta, sin hora fija. Para cambiar eventos hace falta allí una versión que los entienda.
-- **Inteligencia propia:** en **Ajustes > Inteligencia propia** se descarga una vez un modelo gratuito que funciona dentro del ordenador, sin internet. Con él entiende las frases por su sentido, charla, aconseja con la agenda y lee Wikipedia para contestar. Con 12 GB de memoria o más usa Gemma 4 E2B (3,1 GB de disco); con 8 GB, Qwen3 1.7B (1,1 GB). Los dos tienen licencia Apache 2.0. Con menos memoria, o sin descargarlo, entiende con las mismas reglas que el iPhone 14.
+- **Inteligencia propia:** en **Ajustes > Inteligencia propia** se descarga una vez un modelo gratuito que funciona dentro del ordenador, sin internet. Con él entiende las frases por su sentido, charla, aconseja con la agenda y lee Wikipedia para contestar. Con 12 GB de memoria o más usa Gemma 4 E2B (3,1 GB de disco); con 8 GB, Qwen3 1.7B (1,1 GB). Los dos tienen licencia Apache 2.0. Con menos memoria, o sin descargarlo, entiende solo con las reglas.
 
 ## Para desarrollar
 
