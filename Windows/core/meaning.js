@@ -45,6 +45,8 @@ function sentence({ intent, what, when, city }) {
 /** { type: 'requests', sentences } | { type: 'fact' | 'question' | 'find', text } | { type: 'chat' | 'advice' | 'unable' } */
 function meaning(actions, phrase, { context = '', search = null } = {}) {
   const said = new Set(wordsIn(phrase));
+  // «Al final no ceno con Ana» a veces le parece un cambio, pero sin fecha nueva y con un «no» es que se cancela.
+  if (['no', 'tampoco'].some((word) => said.has(word))) actions = actions.map((each) => (each.intent === 'change' && !each.when ? { ...each, intent: 'delete' } : each));
   // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
   const heard = new Set([...said, ...wordsIn(context)]);
   const planned = actions.filter(({ intent, what, when }) => {

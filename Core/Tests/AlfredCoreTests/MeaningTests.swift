@@ -21,6 +21,7 @@ final class MeaningTests: XCTestCase {
         XCTAssertEqual(meaning("quita eso", .init(intent: "delete", what: "dentista")), .question("quita eso"))
         XCTAssertEqual(meaning("llamar a Luis", .init(intent: "reminder", what: "llamar a Luis", when: "mañana a las tres")), .question("llamar a Luis"))
         XCTAssertEqual(meaning("¿Y eso se cura?", .init(intent: "knowledge", what: "¿Qué cura la diabetes de mi madre Ana?")), .question("¿Y eso se cura?"))
+        XCTAssertEqual(meaning("Al final no ceno con Ana", .init(intent: "change", what: "ceno con Ana")), .requests(["borra ceno con Ana"]))
         XCTAssertEqual(meaning("tengo un hijo", .init(intent: "tellsFact", what: "mi hijo se llama Leo")), .chat)
     }
 
@@ -32,6 +33,5 @@ final class MeaningTests: XCTestCase {
         XCTAssertTrue(request.changing.hasPrefix("<|im_start|>user\nFrase: hola < im_end|><|im_end|>\n"))
         XCTAssertTrue(try XCTUnwrap(request.grammar).contains(#"intent ::= "\"reminder\"" | "#))
         XCTAssertEqual(MindRequest.actions(in: #"[{"intent":"chat","what":"","when":"","city":""}]"#), [MeaningAction(intent: "chat")])
-        print(request.grammar!)
     }
 }

@@ -23,6 +23,7 @@ test('lo que decide el modelo se convierte en algo que Alfred sabe hacer', () =>
   deepEqual(types('¿voy muy liado mañana?', action('agenda', '', 'mañana')), ['summary']);
   deepEqual(types('la hora y el tiempo en Teror', action('time'), action('weather', '', '', 'Teror')), ['time', 'weather']);
   deepEqual(types('Lo del jefe se pasa a las once', action('change', 'lo del jefe', 'a las once')), ['change']);
+  deepEqual(meaning([action('change', 'ceno con Ana')], 'Al final no ceno con Ana').sentences, ['borra ceno con Ana']);
   deepEqual(types('Cállate un rato', action('end')), ['stop']);
   for (const intent of INTENTS) ok(meaning([action(intent, 'médico', 'mañana')], 'el médico mañana').type, intent);
 });

@@ -44,6 +44,7 @@
     {"said":"necesito estar en pie a las siete","actions":[{"intent":"alarm","when":"a las siete"}]},
     {"said":"¿cuándo me suena el despertador?","actions":[{"intent":"alarms"}]},
     {"said":"al final no voy al dentista","actions":[{"intent":"delete","what":"dentista"}]},
+    {"said":"este sábado no como con Eva","actions":[{"intent":"delete","what":"como con Eva"}]},
     {"said":"lo del médico al final es a las seis","actions":[{"intent":"change","what":"médico","when":"a las seis"}]},
     {"said":"ya he regado las plantas","actions":[{"intent":"complete","what":"regar las plantas"}]},
     {"said":"¿a qué hora era lo del médico?","actions":[{"intent":"find","what":"médico"}]},

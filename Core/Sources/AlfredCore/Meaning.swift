@@ -49,6 +49,9 @@ public struct MeaningAction: Codable, Equatable, Sendable {
     /// Qué hacer con lo elegido. `search` y `answer` son lo último que se buscó en internet.
     public static func meaning(of actions: [MeaningAction], text: String, context: String, search: String = "") -> Meaning {
         let said = Set(words(text))
+        // «Al final no ceno con Ana» a veces le parece un cambio, pero sin fecha nueva y con un «no» es que se cancela.
+        let isDenied = !said.isDisjoint(with: ["no", "tampoco"])
+        let actions = actions.map { $0.intent == "change" && $0.when.isEmpty && isDenied ? MeaningAction(intent: "delete", what: $0.what) : $0 }
         // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
         let heard = said.union(words(context))
         let planned = actions.compactMap { action -> String? in
