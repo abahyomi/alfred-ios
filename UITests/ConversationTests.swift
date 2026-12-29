@@ -118,8 +118,16 @@ final class ConversationTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let notice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sacar la pizza'")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 90))
-        notice.press(forDuration: 1.5)
         let later = springboard.buttons["En 1 hora"]
+        let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+        if banner.exists { banner.press(forDuration: 1.5) }
+        if !later.waitForExistence(timeout: 4) {
+            // El aviso ya se ha ido: está en el centro de notificaciones.
+            capture("14-sin-aviso")
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.001))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+            if banner.waitForExistence(timeout: 5) { banner.press(forDuration: 1.5) }
+        }
         let isOffered = later.waitForExistence(timeout: 10)
         capture("14-botones")
         XCTAssertTrue(isOffered, "El aviso no enseña los botones")

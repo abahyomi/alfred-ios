@@ -83,7 +83,12 @@ enum OnlineAnswers {
 
     private static func load(_ request: URLRequest) async throws -> (Data, Int) {
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await {
+                do { return try await URLSession.shared.data(for: request) } catch URLError.networkConnectionLost {
+                    // Una conexión que se había quedado abierta y ya no valía: con otra nueva suele funcionar.
+                    return try await URLSession.shared.data(for: request)
+                }
+            }()
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             throw AssistantError("No he podido buscarlo en internet. Comprueba la conexión e inténtalo de nuevo.")

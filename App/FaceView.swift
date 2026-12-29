@@ -257,6 +257,9 @@ private struct HandView: View {
         .opacity(pose.isVisible ? 1 : 0)
     }
 
+    /// Lo que se levanta el pulgar.
+    private var raised: CGFloat { max(0, pose.fingers[0] - 1) }
+
     private func shape(growth: CGFloat) -> some View {
         ZStack {
             ForEach(Self.fingers.indices, id: \.self) { index in
@@ -266,8 +269,8 @@ private struct HandView: View {
                     .offset(x: finger.x, y: finger.y)
             }
             // El pulgar sale hacia un lado y, estirado del todo, hacia arriba.
-            digit(length: 18 * pose.fingers[0] + max(0, pose.fingers[0] - 1) * 70 + 6, width: 9.2, growth: growth)
-                .rotationEffect(.degrees(58 - max(0, pose.fingers[0] - 1) * 330))
+            digit(length: 18 * pose.fingers[0] + raised * 70 + 6, width: 9.2, growth: growth)
+                .rotationEffect(.degrees(58 - Double(raised) * 330))
                 .offset(x: 13, y: 6)
             RoundedRectangle(cornerRadius: 13 + growth)
                 .frame(width: 32 + growth * 2, height: 30 + growth * 2)
