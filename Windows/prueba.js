@@ -42,7 +42,7 @@ function record(phrases) {
   fs.writeFileSync(path.join(shared, 'iphone.json'), JSON.stringify({
     format: 1, device: { id: 'iphone', name: 'el iPhone', kind: 'iphone' }, updatedAt: at(0),
     messages: [{ id: '1', author: 'person', text: '¿Qué tareas tengo hoy?', at: at(-3) }, { id: '2', author: 'assistant', text: 'Tienes una tarea para hoy: Comprar pan.', at: at(-3) }],
-    reminders: [], agenda: { readAt: at(0), events: [], tasks: [{ id: 'a', title: 'Comprar pan', due: at(0), hasTime: false }] },
+    reminders: [], changes: [], agenda: { readAt: at(0), events: [{ id: 'e', title: 'Dentista', start: at(1440), end: at(1500), isAllDay: false, isImportant: true }], tasks: [{ id: 'a', title: 'Comprar pan', due: at(0), hasTime: false }] },
   }));
 
   const app = await _electron.launch({ executablePath, args: [`--user-data-dir=${data}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
@@ -73,10 +73,26 @@ function record(phrases) {
     const own = () => JSON.parse(fs.readFileSync(path.join(shared, 'pc.json'), 'utf8'));
     assert.equal(own().reminders[0].title, 'Beber agua');
     assert.equal(own().messages.length, 6);
+    const say = async (text, reply) => {
+      await page.fill('#draft', text);
+      await page.keyboard.press('Enter');
+      await page.locator('#messages .assistant').last().filter({ hasText: reply }).waitFor({ timeout: 10_000 });
+      await wait(status, 'Di «Alfred»', 20_000);
+    };
+    await say('Cancela el dentista', '¿Borro el evento «Dentista»');
+    await say('Sí', 'He borrado el evento «Dentista»');
+    await say('Crea un evento cena con Ana mañana a las 9 de la noche', 'He apuntado «Cena con Ana» en tu calendario para mañana a las 21:00');
+    assert.deepEqual(own().changes.map((each) => [each.title, each.isDeleted]), [['Dentista', true], ['Cena con Ana', false]]);
+    await say('Pon una alarma en un minuto', 'Alarma puesta para');
+    await page.locator('#alarm').waitFor({ timeout: 80_000 });
+    await page.waitForTimeout(500);
+    await capture('6-alarma');
+    await page.click('#alarm-stop');
+    await page.locator('#alarm').waitFor({ state: 'hidden', timeout: 3000 });
     await page.click('#settings-open');
     await page.waitForTimeout(400);
     await capture('5-ajustes');
-    await page.waitForTimeout(75_000);
+    await page.waitForTimeout(8000);
     assert.match(fs.readFileSync(path.join(data, 'ajustes.json'), 'utf8'), /Beber agua\|/);
     console.log('Todo funciona');
   } catch (error) {

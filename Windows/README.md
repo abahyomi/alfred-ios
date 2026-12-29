@@ -14,9 +14,12 @@ La misma cara, voz y forma de entender que en iPhone y iPad, con la memoria comp
 - Escucha su nombre también con la ventana cerrada, mientras siga junto al reloj. El botón de la oreja lo desactiva.
 - **Ctrl + Mayús + Espacio** le habla desde cualquier programa.
 - Oye y habla sin internet, con [Zipformer de Kroko](https://github.com/k2-fsa/sherpa-onnx) y davefx de Piper.
+- Crea, cambia y borra recordatorios, eventos y alarmas de viva voz. Antes de borrar pregunta siempre.
+- Los avisos llevan botones («Hecho», «En 10 minutos», «En 1 hora») y una casilla para escribir otra hora.
+- Las alarmas suenan aquí si el ordenador está encendido y sin suspender. Se apagan con el botón, tocando la cara o con «Alfred, para».
 - Avisa de los recordatorios con hora mientras está en marcha. Se abre solo al encender el ordenador; se quita en los ajustes.
 - No puede leer Calendario ni Recordatorios de Apple: sabe lo que dejó escrito el iPhone o el iPad la última vez que se abrió Alfred.
-- Un recordatorio pedido aquí llega al iPhone cuando se abre Alfred allí o cuando iOS lo despierta, sin hora fija.
+- Lo que se pide o se cambia aquí llega al iPhone cuando se abre Alfred allí o cuando iOS lo despierta, sin hora fija. Para cambiar eventos hace falta allí una versión que los entienda.
 - No tiene el modelo de Apple Intelligence: entiende las frases con las mismas reglas que el iPhone 14.
 
 ## Para desarrollar
