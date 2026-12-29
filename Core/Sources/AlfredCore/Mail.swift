@@ -28,6 +28,8 @@ public struct MailSummary: Equatable, Sendable {
 
 /// Qué correos se piden. Sin día, los que están sin leer de la última semana.
 public struct MailQuery: Equatable, Sendable {
+    public static let cannotWrite = "Solo puedo leerte los correos y los mensajes. No puedo mandarlos ni borrarlos."
+
     public let importantOnly: Bool
     public let isToday: Bool
 
@@ -264,21 +266,30 @@ enum MailText {
 }
 
 extension CommandParser {
-    /// Palabras de quien quiere mandar o borrar, o habla de la oficina de Correos.
-    static let notReading: Set = [
+    static let mailNames: Set = ["correo", "correos", "email", "emails", "e-mail", "e-mails", "mail", "mails", "gmail"]
+    static let writing: Set = [
         "manda", "mandar", "mandale", "envia", "enviar", "enviale", "escribe", "escribir", "escribele", "responde", "responder",
-        "contesta", "contestar", "redacta", "borra", "borrar", "elimina", "oficina", "abre", "abren", "cierra", "cierran", "paquete",
+        "contesta", "contestar", "redacta", "borra", "borrar", "elimina", "eliminar",
     ]
+    /// Palabras de quien quiere mandar o borrar, o habla de la oficina de Correos.
+    static let notReading = writing.union(["oficina", "abre", "abren", "cierra", "cierran", "paquete"])
     static let reading: Set = [
         "hay", "nuevo", "nuevos", "importante", "importantes", "lee", "leeme", "leer", "revisa", "mira", "comprueba", "ver", "dime",
         "ensename", "sin",
     ]
 
+    /// "Manda un correo a Ana" o "borra ese mensaje". "Borra el recordatorio de mandar un correo" es otra cosa.
+    static func asksToWrite(_ keys: [String]) -> Bool {
+        let others: Set = ["recordatorio", "recordatorios", "tarea", "tareas", "evento", "eventos", "cita", "citas", "reunion", "alarma", "alarmas"]
+        let set = Set(keys)
+        return writing.contains(keys.first ?? "") && !set.isDisjoint(with: mailNames.union(chatNames))
+            && keys.filter(writing.contains).count == 1 && set.isDisjoint(with: others)
+    }
+
     /// "¿Tengo correos importantes?" sí; "manda un correo a Ana" o "¿a qué hora abre Correos?", no.
     static func mailQuery(in keys: [String], isPersonal: Bool, isToday: Bool) -> MailQuery? {
         let set = Set(keys)
-        let names: Set = ["correo", "correos", "email", "emails", "e-mail", "e-mails", "mail", "mails", "gmail"]
-        guard !set.isDisjoint(with: names), set.isDisjoint(with: notReading),
+        guard !set.isDisjoint(with: mailNames), set.isDisjoint(with: notReading),
               isPersonal || keys.count <= 2 || !set.isDisjoint(with: reading) else { return nil }
         return MailQuery(importantOnly: set.contains("importante") || set.contains("importantes"), isToday: isToday)
     }

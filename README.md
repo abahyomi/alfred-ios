@@ -9,6 +9,8 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
+| «¿Tengo correos importantes?», «léeme los correos de hoy» | Gmail, con una contraseña de aplicación |
+| «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
@@ -43,8 +45,25 @@ la interpreta ese modelo, que es gratuito y no envía nada fuera.
   continuar sin repetir su nombre. También empieza con «buenos días», «buenas tardes» o «buenas noches», aunque no digas su
   nombre. Termina cuando le dices «gracias», «perfecto», «chao», «para» o «adiós», o al tocar el botón. Mientras habla
   no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
-- **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
+- **En segundo plano o con la pantalla bloqueada:** si dejas Alfred abierto y pasas a otra app o bloqueas el dispositivo, sigue
+  respondiendo a su nombre. Usa un oído propio incluido en la app, porque el de Apple no funciona ahí. Si nadie habla en 15 segundos,
+  o lo que oye no parece para él, termina la conversación. Gasta más batería, y se quita en los ajustes de Alfred.
+- **Deja de oírte** si cierras Alfred deslizándolo, si reinicias o si iOS lo cierra por falta de memoria. Una llamada u otra app
+  que use el micrófono también puede cortarlo: si no consigue volver, te avisa con una notificación. Ábrelo para que siga.
+- **Con la app cerrada del todo:** di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
+
+## Correo y WhatsApp
+
+**Gmail:** activa la verificación en dos pasos de tu cuenta de Google, crea una
+[contraseña de aplicación](https://myaccount.google.com/apppasswords) y pégala en los ajustes de Alfred, en cada dispositivo. Admite varias
+cuentas. Lo importante lo decide Gmail. Alfred abre la bandeja en modo de solo lectura: no marca, manda ni borra nada. La contraseña se guarda
+cifrada en el dispositivo y no se comparte.
+
+**WhatsApp:** Alfred no entra en tu cuenta. Una automatización de Atajos (iOS 27) le pasa el texto de cada notificación, siguiendo los pasos de sus
+ajustes. No conoce los mensajes antiguos, las fotos, los audios ni los chats silenciados. Los mensajes se guardan tres días en el dispositivo.
+
+Lo que Alfred te lee queda en la conversación y, si compartes la memoria, en tu iCloud Drive.
 
 ## Buscar en internet
 

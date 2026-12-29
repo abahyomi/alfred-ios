@@ -31,11 +31,11 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Alfred
-        CFBundleShortVersionString: "1.9"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "1.10"
+        CFBundleVersion: "10"
         CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [audio, fetch]
         # Sideloadly puede cambiar el identificador de la app, pero no este.
         BGTaskSchedulerPermittedIdentifiers: [com.alfred.asistente.avisos]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

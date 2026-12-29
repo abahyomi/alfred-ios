@@ -10,7 +10,15 @@ const Face = (() => {
     ({ tilt, lift, stretch, gaze, left, right, leftHand, rightHand });
 
   const poses = {
-    idle: [pose({ lift: 3, left: eye(4), right: eye(4) })],
+    // Despierto y tranquilo: mira alrededor, sonríe y de vez en cuando saluda.
+    idle: [
+      pose({ left: eye(28, -3, -3), right: eye(28, -3, 3) }),
+      pose({ tilt: -5, gaze: [-7, -1], left: eye(29, -4, -4), right: eye(30, -4, 3) }),
+      pose({ tilt: 5, gaze: [7, -1], left: eye(30, -4, -3), right: eye(29, -4, 4) }),
+      pose({ tilt: 4, lift: -3, left: eye(28, -5, -6, 1), right: eye(28, -5, 6, 1) }),
+      pose({ tilt: -4, gaze: [3, -7], left: eye(31, -6, -4), right: eye(31, -6, 6) }),
+      pose({ tilt: 6, lift: -3, left: eye(29, -5, -6, 1), right: eye(29, -5, 6, 1), rightHand: hand(82, -22, 18, fingers.open) }),
+    ],
     // Con la mano en la oreja.
     listening: [
       pose({ tilt: -7, gaze: [3, 0], left: eye(36, -6, -6), right: eye(36, -3, 4), rightHand: hand(74, -4, -24, fingers.loose) }),
@@ -42,9 +50,9 @@ const Face = (() => {
       pose({ tilt: -8, gaze: [-8, -2], left: eye(29, -4, -4), right: eye(32, -6, 6) }),
     ],
   };
-  const pauses = { idle: [5, 5], listening: [2.2, 3.2], thinking: [1.6, 2.2], speaking: [1.1, 1.8] };
+  const pauses = { idle: [2.6, 5], listening: [2.2, 3.2], thinking: [1.6, 2.2], speaking: [1.1, 1.8] };
   const palettes = {
-    idle: [[168, 184, 212], [120, 141, 178], [78, 98, 144]], listening: [[150, 236, 255], [46, 134, 255], [38, 56, 214]],
+    idle: [[200, 255, 190], [38, 196, 98], [6, 104, 80]], listening: [[150, 236, 255], [46, 134, 255], [38, 56, 214]],
     thinking: [[232, 178, 255], [150, 84, 246], [66, 40, 190]], speaking: [[255, 176, 150], [245, 52, 72], [158, 12, 62]],
   };
   const mouths = { closed: [26, 5], a: [34, 28], e: [37, 17], i: [38, 10], o: [24, 25], u: [16, 15] };
@@ -61,7 +69,7 @@ const Face = (() => {
     mode = 'idle';
     mouth = 'closed';
     colors = palettes.idle.flat();
-    glow = 0.25;
+    glow = 0.7;
     mouthSize = [...mouths.closed];
     blinkAt = 3;
     changeAt = 0;
@@ -124,7 +132,7 @@ const Face = (() => {
       }
       const toward = (value, end, rate) => value + (end - value) * (1 - Math.exp(-rate * step));
       this.colors = this.colors.map((value, i) => toward(value, palettes[this.mode].flat()[i], 6));
-      this.glow = toward(this.glow, this.mode === 'idle' ? 0.25 : 1, 6);
+      this.glow = toward(this.glow, this.mode === 'idle' ? 0.7 : 1, 6);
       this.mouthSize = this.mouthSize.map((value, i) => toward(value, mouths[this.mouth][i], 35));
       if (this.time > this.blinkAt + 0.2) this.blinkAt = this.time + 2.5 + Math.random() * 2.5;
     }
@@ -206,7 +214,7 @@ const Face = (() => {
         });
         c.translate(...pose.gaze);
         c.fillStyle = c.strokeStyle = '#fff';
-        const isBlinking = this.mode !== 'idle' && time > this.blinkAt && time < this.blinkAt + 0.14;
+        const isBlinking = time > this.blinkAt && time < this.blinkAt + 0.14;
         for (const [x, each] of [[-22, pose.left], [22, pose.right]]) {
           within(() => {
             c.translate(x, -10);
@@ -216,7 +224,7 @@ const Face = (() => {
             capsule(0, 0, height < 8 ? 20 : 16.4, isBlinking ? height * 0.1 : height);
             c.globalAlpha = smile;
             arc(0, 22, 10, -1, 7);
-            c.globalAlpha = this.mode === 'idle' ? 0 : 0.92;
+            c.globalAlpha = 0.92;
             c.translate(0, -24 + each.brow);
             c.rotate(each.angle * radians);
             capsule(0, 0, 20, 4.4);
@@ -228,7 +236,7 @@ const Face = (() => {
           capsule(0, 0, width, height);
           c.fillStyle = color(main, 0.55);
           ellipse(0, height * 0.22, width * 0.54, height * 0.36);
-        } else arc(0, 22, 6, this.mode === 'idle' ? 0.2 : 1, 5);
+        } else arc(0, this.mode === 'idle' ? 26 : 22, this.mode === 'idle' ? 8 : 6, 1, 5);
       });
 
       const sway = Math.sin(t * 5) * 4;

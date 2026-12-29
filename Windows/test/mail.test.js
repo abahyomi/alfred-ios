@@ -93,7 +93,8 @@ test('distingue pedir los correos o los mensajes de otras frases', () => {
     ['¿Cuántos correos tengo?', mail(false, false)], ['mis emails', mail(false, false)], ['¿Hay correos nuevos?', mail(false, false)],
     ['¿Tengo mensajes de WhatsApp?', { type: 'chats' }], ['léeme los mensajes', { type: 'chats' }], ['¿Quién me ha escrito?', { type: 'chats' }],
   ]) assert.deepEqual(parse(text), expected, text);
-  for (const text of ['¿Qué es un correo electrónico?', 'manda un correo a Ana', '¿A qué hora abre Correos?', '¿Quién inventó WhatsApp?',
-    'mándale un mensaje a Ana']) assert.equal(parse(text).type, 'question', text);
+  for (const text of ['¿Qué es un correo electrónico?', '¿A qué hora abre Correos?', '¿Quién inventó WhatsApp?']) assert.equal(parse(text).type, 'question', text);
+  for (const text of ['manda un correo a Ana', 'mándale un mensaje a Ana', 'borra el correo de Ana']) assert.equal(parse(text).type, 'cannotWrite', text);
+  assert.notEqual(parse('borra el recordatorio de mandar un correo a Ana').type, 'cannotWrite');
   assert.equal(parse('recuérdame mandar un correo a Ana mañana').type, 'createReminder');
 });

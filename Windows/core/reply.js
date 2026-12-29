@@ -4,8 +4,9 @@ const { normalize, words } = require('./text');
 const { startOfDay, addDays, daysBetween, interval } = require('./dates');
 const { asksHowAlfredIs } = require('./parser');
 
-const HELP = 'Puedes preguntarme cualquier cosa y buscaré la respuesta. También qué tareas tienes hoy, qué eventos importantes hay esta '
-  + 'semana o qué tiempo hará mañana. Y puedo crear recordatorios: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco».';
+const HELP = 'Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta '
+  + 'semana o qué tiempo hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», '
+  + '«pasa la reunión al viernes» o «pon una alarma a las siete».';
 
 const count = (number, one, many) => (number === 1 ? one : `${number} ${many}`);
 const degrees = (value) => `${Math.round(value)} ${Math.abs(Math.round(value)) === 1 ? 'grado' : 'grados'}`;
@@ -16,6 +17,19 @@ function join(items) {
   if (items.length < 2) return items[0] ?? '';
   const last = items.at(-1);
   return `${items.slice(0, -1).join(', ')} ${normalize(last).startsWith('i') ? 'e' : 'y'} ${last}`;
+}
+
+const capital = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
+const nouns = { task: ['recordatorio', 'recordatorios', 'ningún'], event: ['evento', 'eventos', 'ningún'], alarm: ['alarma', 'alarmas', 'ninguna'] };
+
+/** Del 1, el lunes, al 7. */
+function daysName(days) {
+  const names = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
+  const key = days.join('');
+  if (key === '1234567') return 'todos los días';
+  if (key === '12345') return 'de lunes a viernes';
+  if (key === '67') return 'los fines de semana';
+  return `los ${join(days.map((day) => names[day - 1]))}`;
 }
 
 /** Código WMO en palabras. */
@@ -38,7 +52,10 @@ class ReplyBuilder {
   name(period) {
     if (period === 'week') return 'los próximos siete días';
     if (period >= 0 && period < 3) return ['hoy', 'mañana', 'pasado mañana'][period];
-    return `el ${addDays(this.now, period).toLocaleDateString('es-ES', { weekday: 'long' })}`;
+    const date = addDays(this.now, period);
+    const weekday = date.toLocaleDateString('es-ES', { weekday: 'long' });
+    // A más de una semana, "el lunes" se confundiría con el próximo.
+    return period < 0 || period > 6 ? `el ${weekday} ${date.getDate()} de ${date.toLocaleDateString('es-ES', { month: 'long' })}` : `el ${weekday}`;
   }
 
   when(date, hasTime, period) {
@@ -97,6 +114,63 @@ class ReplyBuilder {
     if (!due) return `He apuntado «${title}». ¿Cuándo te aviso?`;
     const day = this.name(daysBetween(this.now, due));
     return hasTime ? `Hecho. Te recordaré «${title}» ${day} ${time(due)}.` : `He apuntado «${title}» para ${day}. ¿A qué hora te aviso?`;
+  }
+
+  // MARK: Lo que se crea, se cambia o se borra. Un `item` es { kind, title, date, hasTime, days, from }.
+
+  moment(date, hasTime) { return this.name(daysBetween(this.now, date)) + (hasTime ? ` ${time(date)}` : ''); }
+
+  /** «Dentista», mañana a las 9:00 */
+  short({ kind, title, date, hasTime, days = [], from = null }) {
+    const when = days.length ? `${daysName(days)} ${time(date)}` : date ? this.moment(date, hasTime) : '';
+    if (kind === 'alarm' && !title) return when + (from ? ` en ${from}` : '');
+    return `«${title}»${when ? `, ${when}` : ''}${from ? ` en ${from}` : ''}`;
+  }
+
+  full(item) {
+    if (item.kind !== 'alarm') return `${item.kind === 'event' ? 'el evento' : 'el recordatorio'} ${this.short(item)}`;
+    const when = this.short(item);
+    if (item.title) return `la alarma ${when}`;
+    return `la alarma ${when.startsWith('de ') ? when : when.startsWith('el ') ? `del ${when.slice(3)}` : `de ${when}`}`;
+  }
+
+  createdEvent(title, start, end, isAllDay, saysEnd) {
+    return `Hecho. He apuntado «${title}» en tu calendario para ${this.moment(start, !isAllDay)}${isAllDay ? ', todo el día' : saysEnd ? `, hasta ${time(end).slice(2)}` : ''}.`;
+  }
+
+  createdAlarm({ title, date, days }) {
+    return `Hecho. Alarma ${title ? `«${title}» ` : ''}puesta ${days.length ? daysName(days) : `para ${this.name(daysBetween(this.now, date))}`} ${time(date)}.`;
+  }
+
+  alarms(items) {
+    if (!items.length) return 'No tienes ninguna alarma puesta.';
+    return `Tienes ${count(items.length, 'una alarma', 'alarmas')}: ${items.map((item) => this.short(item)).join('; ')}.`;
+  }
+
+  confirmDelete(items) {
+    if (items.length === 1) return `¿Borro ${this.full(items[0])}?`;
+    return `¿Borro ${items.length} ${nouns[items[0].kind][1]}? ${capital(join(items.slice(0, 5).map((item) => item.title ? `«${item.title}»` : this.short(item))))}${items.length > 5 ? ` y ${items.length - 5} más` : ''}.`;
+  }
+
+  whichOne(items) {
+    const more = items.length > 4 ? ` Y ${items.length - 4} más.` : '';
+    return `He encontrado varios: ${items.slice(0, 4).map((item) => this.short(item)).join('; ')}.${more} ¿Cuál?`;
+  }
+
+  deleted(items) { return items.length === 1 ? `Hecho. He borrado ${items[0].title ? this.full({ ...items[0], date: null, days: [] }) : this.full(items[0])}.` : `Hecho. He borrado ${items.length} ${nouns[items[0].kind][1]}.`; }
+
+  /** `item` ya lleva los datos nuevos. */
+  changed({ kind, title, date, hasTime, days = [] }) {
+    const what = `${{ task: 'El recordatorio', event: 'El evento', alarm: 'La alarma' }[kind]}${title ? ` «${title}»` : ''}`;
+    if (days.length) return `Hecho. ${what} queda puesta ${daysName(days)} ${time(date)}.`;
+    return date ? `Hecho. ${what} queda para ${this.moment(date, hasTime)}.` : `Hecho. Ahora es «${title}».`;
+  }
+
+  completed({ title }) { return `Hecho. Doy por hecho «${title}».`; }
+
+  notFound({ kind, title }) {
+    const what = kind ? `${nouns[kind][2]} ${nouns[kind][0]}` : 'nada';
+    return title ? `No encuentro ${what} que se parezca a «${title}».` : `No encuentro ${what} así.`;
   }
 
   currentTime() { return `${this.now.getHours() === 1 ? 'Es la' : 'Son las'} ${clock(this.now)}.`; }

@@ -91,10 +91,13 @@ final class MailTests: XCTestCase {
             ("¿Tengo mensajes de WhatsApp?", .chats), ("léeme los mensajes", .chats), ("¿Quién me ha escrito?", .chats),
         ]
         for (text, command) in cases { XCTAssertEqual(parse(text), command, text) }
-        for text in ["¿Qué es un correo electrónico?", "manda un correo a Ana", "¿A qué hora abre Correos?", "¿Quién inventó WhatsApp?",
-                     "mándale un mensaje a Ana"] {
+        for text in ["¿Qué es un correo electrónico?", "¿A qué hora abre Correos?", "¿Quién inventó WhatsApp?"] {
             XCTAssertEqual(parse(text), .question(text), text)
         }
+        for text in ["manda un correo a Ana", "mándale un mensaje a Ana", "borra el correo de Ana"] {
+            XCTAssertEqual(parse(text), .cannotWrite, text)
+        }
+        XCTAssertNotEqual(parse("borra el recordatorio de mandar un correo a Ana"), .cannotWrite)
         guard case .createReminder = parse("recuérdame mandar un correo a Ana mañana") else { return XCTFail("Es un recordatorio") }
     }
 

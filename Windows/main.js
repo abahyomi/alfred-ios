@@ -37,6 +37,10 @@ class Settings {
   get city() { return this.get('city') ?? null; }
   set city(value) { this.set('city', value); }
 
+  /** Lo que ya se ha explicado una vez. */
+  get told() { return this.get('told') ?? {}; }
+  set told(value) { this.set('told', value); }
+
   /** La clave de Exa, cifrada con la cuenta de Windows. */
   get exaKey() {
     const saved = this.get('exaKey');
@@ -133,6 +137,7 @@ function start() {
 
   // La carpeta compartida puede traer noticias antes de que exista la ventana.
   let window = null;
+  let notices = null;
   let isPainting = false;
   let isQuitting = false;
   let microphone = { isOpen: false, problem: null };
@@ -179,6 +184,7 @@ function start() {
   const view = () => ({
     state: assistant.state, partialText: assistant.partialText, isAwaitingName: assistant.isAwaitingName, notice: assistant.notice,
     listensForName: assistant.listensForName, offersSearch: assistant.offersSearch,
+    ringing: notices?.ringing ? { title: notices.ringing.title, at: +notices.ringing.at } : null,
     messages: shared.memory.messages.map(({ id, author, text, sources, device }) => ({
       id, author, text, sources, from: device.id === settings.get('device') ? null : device.name })),
     settings: {
@@ -219,15 +225,40 @@ function start() {
 
   // MARK: Junto al reloj
 
-  const notices = new Set();
-  function notify(title, body) {
-    const notice = new Notification({ title, body, icon });
+  const shown = new Set();
+  /** `onAction` recibe la posición del botón y `onReply`, lo escrito. */
+  function notify(title, body, { onAction, onReply, onClick = open, ...options } = {}) {
+    const notice = new Notification({ title, body, icon, ...options });
     // Sin guardarla, la notificación podría desaparecer antes de que se pulse.
-    notices.add(notice);
-    notice.on('click', open);
-    for (const event of ['click', 'close', 'failed']) notice.on(event, () => notices.delete(notice));
+    shown.add(notice);
+    const act = (action) => (...values) => {
+      shown.delete(notice);
+      action?.(...values);
+      paint();
+    };
+    notice.on('click', act(onClick));
+    notice.on('action', act((details, index) => onAction?.(details.actionIndex ?? index)));
+    notice.on('reply', act((details, text) => onReply?.(details.reply ?? text)));
+    // Sin pulsarla se queda en el centro de notificaciones, y desde allí también se puede contestar.
+    notice.on('failed', () => shown.delete(notice));
     notice.show();
+    if (shown.size > 50) shown.delete(shown.values().next().value);
+    return notice;
   }
+  const buttons = (...texts) => texts.map((text) => ({ type: 'button', text }));
+  function remind({ id, title }, body) {
+    notify(title, body, {
+      actions: buttons('Hecho', 'En 10 minutos', 'En 1 hora'), hasReply: true, replyPlaceholder: 'Otra hora: «mañana a las 9»', timeoutType: 'never',
+      onAction: (index) => replies.answerNotice(id, ['done', 10, 60][index]),
+      onReply: (text) => {
+        const reply = replies.answerNotice(id, String(text));
+        if (reply) notify(reply.replace(/^Hecho\. /, ''));
+        else remind({ id, title }, 'No he entendido cuándo. Prueba con «en una hora» o «mañana a las 9».');
+      },
+    });
+  }
+  const clock = (date) => date.toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit' });
+  let bell = null;
   const tray = new Tray(icon);
   tray.setToolTip('Alfred');
   tray.on('click', open);
@@ -237,7 +268,28 @@ function start() {
     { type: 'separator' },
     { label: 'Salir', click: () => app.quit() },
   ]));
-  const alarms = new Notices({ shared, settings, show: (title) => notify(title) });
+  notices = new Notices({
+    shared, settings, remind,
+    ring: ({ title, at }) => {
+      replies.ringing = notices;
+      bell?.close();
+      bell = notify(title || 'Alarma', clock(at), {
+        actions: buttons('Parar', '10 minutos más'), silent: true, timeoutType: 'never', urgency: 'critical',
+        onAction: (index) => (index === 0 ? notices.stop() : notices.snooze(10)),
+      });
+      if (!window.isVisible() || window.isMinimized()) window.showInactive();
+      window.flashFrame(true);
+      paint();
+    },
+    missed: ({ title, at }) => notify(title ? `Alarma perdida: ${title}` : 'Alarma perdida', `No pudo sonar a las ${clock(at)} porque el ordenador estaba apagado o suspendido.`),
+    silent: () => {
+      replies.ringing = null;
+      bell?.close();
+      bell = null;
+      window.flashFrame(false);
+      paint();
+    },
+  });
   globalShortcut.register(SHORTCUT, () => { open(); assistant.listenNow(); });
   if (settings.get('hasRun') === undefined && app.isPackaged) {
     // Sin arrancar con Windows no podría avisar de los recordatorios. Se quita en los ajustes.
@@ -249,7 +301,9 @@ function start() {
 
   const actions = {
     ready: () => paint(),
-    toggle: () => assistant.toggleMicrophone(),
+    toggle: () => (notices.ringing ? notices.stop() : assistant.toggleMicrophone()),
+    stopAlarm: () => notices.stop(),
+    snoozeAlarm: () => notices.snooze(10),
     send: (text) => assistant.send(String(text)),
     listensForName: (value) => {
       settings.set('listensForName', value === true);
@@ -294,12 +348,15 @@ function start() {
     paint();
   });
 
-  powerMonitor.on('resume', () => shared.refresh());
+  powerMonitor.on('resume', () => {
+    shared.refresh();
+    notices.check();
+  });
   app.on('second-instance', open);
   app.on('before-quit', () => { isQuitting = true; });
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
-    alarms.close();
+    notices.close();
     shared.close();
     engine.close();
   });

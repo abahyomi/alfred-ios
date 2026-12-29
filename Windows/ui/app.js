@@ -4,12 +4,14 @@ const element = (name, properties = {}) => Object.assign(document.createElement(
 
 const face = new Face($('face').querySelector('canvas'));
 const player = new Player({ onMouth: (shape) => { face.mouth = shape; }, onEnd: alfred.played });
+const bell = new Bell();
 let view = null;
 let shown = '';
 
 // MARK: Pantalla
 
-function status({ state, partialText, isAwaitingName, notice }) {
+function status({ state, partialText, isAwaitingName, notice, ringing }) {
+  if (ringing && state === 'idle') return isAwaitingName ? 'Di «Alfred, para» o «Alfred, diez minutos más»' : 'Toca la cara para apagarla';
   if (state === 'idle') return notice ?? (isAwaitingName ? 'Di «Alfred» o toca el micrófono' : 'Toca el micrófono y habla');
   if (state === 'listening') return partialText || 'Te escucho… Di «para» cuando quieras terminar';
   return state === 'thinking' ? 'Un momento…' : 'Toca para interrumpir';
@@ -61,6 +63,11 @@ function paint(next) {
   document.body.classList.toggle('speaking', state === 'speaking');
   face.setMode(state);
   $('status').textContent = status(view);
+  const { ringing } = view;
+  $('alarm').hidden = !ringing;
+  if (ringing) $('alarm-text').textContent = `${ringing.title || 'Alarma'} · ${new Date(ringing.at).toLocaleTimeString('es-ES', { hour: 'numeric', minute: '2-digit' })}`;
+  // Calla mientras se le habla, para poder oír «para».
+  bell.isRinging = Boolean(ringing) && state === 'idle';
   $('caption').textContent = messages.findLast((message) => message.author === 'assistant')?.text ?? '¿En qué te ayudo?';
   $('suggestions').hidden = messages.length > 0;
   const isIdle = state === 'idle';
@@ -99,6 +106,8 @@ $('write').onclick = () => {
   setTimeout(() => $('draft').focus(), 50);
 };
 $('face').onclick = $('microphone').onclick = () => alfred.toggle();
+$('alarm-stop').onclick = () => alfred.stopAlarm();
+$('alarm-snooze').onclick = () => alfred.snoozeAlarm();
 $('ear').onclick = () => alfred.listensForName(!view.listensForName);
 $('draft').oninput = () => { $('submit').hidden = !$('draft').value.trim(); };
 $('form').onsubmit = (event) => {

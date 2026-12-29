@@ -123,9 +123,129 @@ public struct ReplyBuilder {
     public func currentDate() -> String { "Hoy es \(format(now, "EEEE, d 'de' MMMM 'de' yyyy"))." }
 
     public static let help = """
-        Puedes preguntarme cualquier cosa y buscaré la respuesta. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
-        hará mañana. Y puedo crear recordatorios: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco».
+        Puedes preguntarme cualquier cosa y buscaré la respuesta. Te leo los correos importantes y los WhatsApp. También qué tareas tienes hoy, qué eventos importantes hay esta semana o qué tiempo \
+        hará mañana. Y puedo crear, cambiar y borrar recordatorios, eventos y alarmas: di, por ejemplo, «recuérdame llamar a Ana mañana a las cinco», \
+        «pasa la reunión al viernes» o «pon una alarma a las siete».
         """
+
+    // MARK: - Lo que se crea, se cambia o se borra
+
+    /// "mañana a las 9:00"
+    private func moment(_ date: Date, hasTime: Bool) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        return name(.day(days)) + (hasTime ? " \(time(date))" : "")
+    }
+
+    /// Del 1, el lunes, al 7.
+    private func name(ofDays days: [Int]) -> String {
+        switch days {
+        case Array(1...7): return "todos los días"
+        case Array(1...5): return "de lunes a viernes"
+        case [6, 7]: return "los fines de semana"
+        default:
+            let names = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"]
+            return "los \(join(days.map { names[$0 - 1] }))"
+        }
+    }
+
+    private func when(_ item: Item) -> String {
+        guard let date = item.date else { return "" }
+        return item.days.isEmpty ? moment(date, hasTime: item.hasTime) : "\(name(ofDays: item.days)) \(time(date))"
+    }
+
+    /// "«Dentista», mañana a las 9:00"
+    private func short(_ item: Item) -> String {
+        let when = when(item)
+        let place = item.from.map { " en \($0)" } ?? ""
+        if item.kind == .alarm, item.title.isEmpty { return when + place }
+        return "«\(item.title)»" + (when.isEmpty ? "" : ", \(when)") + place
+    }
+
+    /// "el evento «Dentista», mañana a las 9:00"
+    private func full(_ item: Item) -> String {
+        let text = short(item)
+        switch item.kind {
+        case .event: return "el evento \(text)"
+        case .reminder: return "el recordatorio \(text)"
+        case .alarm where !item.title.isEmpty || text.hasPrefix("de "): return "la alarma \(text)"
+        case .alarm: return text.hasPrefix("el ") ? "la alarma del \(text.dropFirst(3))" : "la alarma de \(text)"
+        }
+    }
+
+    private func plural(_ kind: Item.Kind) -> String {
+        switch kind {
+        case .reminder: "recordatorios"
+        case .event: "eventos"
+        case .alarm: "alarmas"
+        }
+    }
+
+    /// `end` solo si la persona ha dicho cuánto dura.
+    public func createdEvent(title: String, start: Date, isAllDay: Bool, end: Date?) -> String {
+        let length = isAllDay ? ", todo el día" : end.map { ", hasta \(time($0).dropFirst(2))" } ?? ""
+        return "Hecho. He apuntado «\(title)» en tu calendario para \(moment(start, hasTime: !isAllDay))\(length)."
+    }
+
+    public func createdAlarm(title: String, at date: Date, days: [Int]) -> String {
+        let when = days.isEmpty ? "para \(moment(date, hasTime: true))" : "\(name(ofDays: days)) \(time(date))"
+        return "Hecho. Alarma \(title.isEmpty ? "" : "«\(title)» ")puesta \(when)."
+    }
+
+    public func alarms(_ items: [Item]) -> String {
+        if items.isEmpty { return "No tienes ninguna alarma puesta." }
+        return "Tienes \(count(items.count, "una alarma", "alarmas")): \(items.map(short).joined(separator: "; "))."
+    }
+
+    public func confirmDelete(_ items: [Item]) -> String {
+        guard let first = items.first, items.count > 1 else { return items.first.map { "¿Borro \(full($0))?" } ?? "" }
+        let names = join(items.prefix(5).map { $0.title.isEmpty ? short($0) : "«\($0.title)»" })
+        let more = items.count > 5 ? " y \(items.count - 5) más" : ""
+        return "¿Borro \(items.count) \(plural(first.kind))? \(names.prefix(1).uppercased() + names.dropFirst())\(more)."
+    }
+
+    public func whichOne(_ items: [Item]) -> String {
+        let more = items.count > 4 ? " Y \(items.count - 4) más." : ""
+        return "He encontrado varios: \(items.prefix(4).map(short).joined(separator: "; ")).\(more) ¿Cuál?"
+    }
+
+    public func deleted(_ items: [Item]) -> String {
+        guard let first = items.first, items.count == 1 else { return "Hecho. He borrado \(items.count) \(plural(items.first?.kind ?? .reminder))." }
+        if first.title.isEmpty { return "Hecho. He borrado \(full(first))." }
+        let kind = switch first.kind {
+        case .reminder: "el recordatorio"
+        case .event: "el evento"
+        case .alarm: "la alarma"
+        }
+        return "Hecho. He borrado \(kind) «\(first.title)»."
+    }
+
+    /// `item` ya lleva los datos nuevos.
+    public func changed(_ item: Item) -> String {
+        let kind = switch item.kind {
+        case .reminder: "El recordatorio"
+        case .event: "El evento"
+        case .alarm: "La alarma"
+        }
+        let what = item.title.isEmpty ? kind : "\(kind) «\(item.title)»"
+        guard item.date != nil else { return "Hecho. Ahora es «\(item.title)»." }
+        return "Hecho. \(what) queda \(item.days.isEmpty ? "para" : "puesta") \(when(item))."
+    }
+
+    public func completed(_ item: Item) -> String { "Hecho. Doy por hecho «\(item.title)»." }
+
+    public func askChange(_ item: Item) -> String {
+        "¿Qué cambio en \(full(item))? Dime el día, la hora o, por ejemplo, «llámalo cena con Ana»."
+    }
+
+    public func notFound(_ query: ItemQuery) -> String {
+        let what = switch query.kind {
+        case .reminder: "ningún recordatorio"
+        case .event: "ningún evento"
+        case .alarm: "ninguna alarma"
+        case nil: "nada"
+        }
+        return query.text.isEmpty ? "No encuentro \(what) así." : "No encuentro \(what) que se parezca a «\(query.text)»."
+    }
 
     // MARK: - Piezas
 
@@ -137,7 +257,8 @@ public struct ReplyBuilder {
         case .day(2): return "pasado mañana"
         case .day(let offset):
             let date = calendar.date(byAdding: .day, value: offset, to: now)!
-            return "el \(format(date, "EEEE"))"
+            // A más de una semana, "el lunes" se confundiría con el próximo.
+            return "el \(format(date, (0...6).contains(offset) ? "EEEE" : "EEEE d 'de' MMMM"))"
         }
     }
 

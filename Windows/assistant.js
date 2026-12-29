@@ -117,7 +117,7 @@ class Assistant {
   heard(text) {
     if (this.state !== 'listening') return;
     // Un "vale" suelto no pide nada: se sigue escuchando sin interrumpir.
-    if (!text || (!this.replies.pendingReminder && new CommandParser().parse(text).type === 'acknowledgment')) this.keepListening();
+    if (!text || (!this.replies.isWaiting && new CommandParser().parse(text).type === 'acknowledgment')) this.keepListening();
     else this.send(text.slice(0, 1).toUpperCase() + text.slice(1));
   }
 

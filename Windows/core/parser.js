@@ -4,7 +4,8 @@
 const { words: split, startsWith, includesPhrase } = require('./text');
 const { startOfDay, addDays, at, daysBetween } = require('./dates');
 const { errand, simplify } = require('./reminder-phrases');
-const { mailQuery, asksForChats } = require('./mail');
+const { mailQuery, asksForChats, asksToWrite } = require('./mail');
+const { parseOrder } = require('./orders');
 
 const list = (text) => new Set(text.trim().split(/\s+/));
 const lines = (...items) => new Set(items);
@@ -17,7 +18,7 @@ const farewells = lines(
   'para', 'para ya', 'para de escuchar', 'deja de escuchar', 'deja de escucharme', 'ya no escuches', 'no escuches mas',
   'adios', 'hasta luego', 'hasta manana', 'hasta pronto', 'chao', 'chau', 'chao chao', 'eso es todo', 'eso es todo por hoy', 'nada mas',
   'no nada mas', 'ya esta', 'callate', 'silencio', 'basta', 'basta ya', 'stop', 'termina', 'descansa', 'apagate',
-  'desconectate', 'duermete', 'no gracias', 'nada');
+  'desconectate', 'duermete', 'no gracias', 'nada', 'dejalo', 'cancela');
 const wellbeing = lines('como estas', 'como estas hoy', 'que tal', 'que tal estas', 'que tal todo', 'como te va', 'como va',
   'como va todo', 'como andas');
 const weekdays = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
@@ -131,7 +132,7 @@ class CommandParser {
     if (!words.length) return { type: 'greeting' };
     const keys = keysOf(words);
     if (isFarewell(keys)) return { type: 'stop' };
-    const special = closing(keys) ?? parseSearch(words) ?? this.parseReminder(words);
+    const special = closing(keys) ?? parseSearch(words) ?? (asksToWrite(keys) ? { type: 'cannotWrite' } : null) ?? parseOrder(this, words) ?? this.parseReminder(words);
     if (special) return special;
 
     const set = new Set(keys);
@@ -189,6 +190,13 @@ class CommandParser {
     const command = new CommandParser().parse(text);
     return command.type === 'createReminder' && !command.title;
   }
+
+  // Lo que usan las órdenes de orders.js.
+  number(key) { return number(key); }
+  simplify(text) { return simplify(split(text)); }
+  extractTime(words) { return extractTime(words); }
+  extractDayPart(words) { return extractDayPart(words); }
+  moment(day, hour, minute) { return at(addDays(startOfDay(this.now), day), hour, minute); }
 
   offsetTo(weekday) { return (weekday - this.now.getDay() + 7) % 7; }
 

@@ -69,14 +69,15 @@ public struct ChatInbox: Codable, Equatable, Sendable {
 }
 
 extension CommandParser {
+    static let chatNames: Set = [
+        "whatsapp", "whatsapps", "whats", "wasap", "wasaps", "wasapp", "guasap", "guasaps", "guasa", "mensaje", "mensajes",
+    ]
+
     /// "¿Tengo WhatsApps?", "léeme los mensajes" o "¿quién me ha escrito?". Mandar mensajes, no.
     static func asksForChats(_ keys: [String], isPersonal: Bool) -> Bool {
         let set = Set(keys)
-        let names: Set = [
-            "whatsapp", "whatsapps", "whats", "wasap", "wasaps", "wasapp", "guasap", "guasaps", "guasa", "mensaje", "mensajes",
-        ]
         if set.contains("me"), set.contains("escrito"), !set.isDisjoint(with: ["ha", "han"]) { return true }
-        return !set.isDisjoint(with: names) && set.isDisjoint(with: notReading)
+        return !set.isDisjoint(with: chatNames) && set.isDisjoint(with: notReading)
             && (isPersonal || keys.count <= 2 || !set.isDisjoint(with: reading))
     }
 }

@@ -5,8 +5,10 @@ const { startOfDay } = require('./dates');
 const SHOWN = 5;
 const list = (text) => text.split(' ');
 const NAMES = list('correo correos email emails e-mail e-mails mail mails gmail');
-const OTHERS = list('manda mandar mandale envia enviar enviale escribe escribir escribele responde responder contesta contestar redacta '
-  + 'borra borrar elimina oficina abre abren cierra cierran paquete');
+const WRITING = list('manda mandar mandale envia enviar enviale escribe escribir escribele responde responder contesta contestar redacta '
+  + 'borra borrar elimina eliminar');
+const OTHERS = [...WRITING, ...list('oficina abre abren cierra cierran paquete')];
+const CANNOT_WRITE = 'Solo puedo leerte los correos y los mensajes. No puedo mandarlos ni borrarlos.';
 const READING = list('hay nuevo nuevos importante importantes lee leeme leer revisa mira comprueba ver dime ensename sin');
 
 /** "¿Tengo correos importantes?" sí; "manda un correo a Ana" o "¿a qué hora abre Correos?", no. */
@@ -23,6 +25,13 @@ function asksForChats(keys, isPersonal) {
   const has = (words) => words.some((word) => keys.includes(word));
   if (has(['me']) && has(['escrito']) && has(['ha', 'han'])) return true;
   return has(CHATS) && !has(OTHERS) && (isPersonal || keys.length <= 2 || has(READING));
+}
+
+/** "Manda un correo a Ana" o "borra ese mensaje". "Borra el recordatorio de mandar un correo" es otra cosa. */
+function asksToWrite(keys) {
+  const has = (words) => words.some((word) => keys.includes(word));
+  return WRITING.includes(keys[0]) && has([...NAMES, ...CHATS]) && keys.filter((key) => WRITING.includes(key)).length === 1
+    && !has(list('recordatorio recordatorios tarea tareas evento eventos cita citas reunion alarma alarmas'));
 }
 
 /** kind: 'rejected' si Google no acepta la contraseña; 'unavailable' para lo demás. */
@@ -196,4 +205,4 @@ const mailReply = (query, accounts) => accounts.map((account) => {
   return accounts.length > 1 ? `En ${account.address.split('@')[0]}, ${text}` : text[0].toUpperCase() + text.slice(1);
 }).join(' ');
 
-module.exports = { MailSession, MailError, mailQuery, mailReply, asksForChats };
+module.exports = { MailSession, MailError, mailQuery, mailReply, asksForChats, asksToWrite, CANNOT_WRITE };

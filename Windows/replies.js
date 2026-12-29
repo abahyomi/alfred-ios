@@ -3,14 +3,21 @@
 const { randomUUID } = require('node:crypto');
 const { CommandParser } = require('./core/parser');
 const { ReplyBuilder, HELP } = require('./core/reply');
-const { interval } = require('./core/dates');
-const { pendingTasks } = require('./core/memory');
+const orders = require('./core/orders');
+const { interval, addDays } = require('./core/dates');
+const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
+const { CANNOT_WRITE } = require('./core/mail');
 const { AssistantError } = require('./online');
 
 const FRESH_MINUTES = 30;
+/** Un «sí» dicho mucho después no puede borrar nada. */
+const QUESTION_MINUTES = 2;
+const LONGEST_ALL = 50;
+
+const capital = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 class Replies {
-  /** settings: { city, exaKey } con lectura y escritura. */
+  /** settings: { city, exaKey, told } con lectura y escritura. */
   constructor({ shared, online, mail, settings, now = () => new Date() }) {
     Object.assign(this, { shared, online, mail, settings, now });
     /** El recordatorio al que le falta la hora. */
@@ -22,6 +29,22 @@ class Replies {
     this.lastCommand = null;
     this.lastSearch = null;
     this.contextAt = 0;
+    /** Lo que Alfred ha preguntado sobre un evento, una alarma o algo que cambiar o borrar. */
+    this.asked = null;
+    /** La alarma que está sonando: { stop(), snooze(minutes) } o null. */
+    this.ringing = null;
+    /** Lo último que se creó o se cambió, para entender «bórralo». */
+    this.lastItem = null;
+  }
+
+  /** Alfred ha preguntado algo: hasta un «vale» es una respuesta. */
+  get isWaiting() { return Boolean(this.pendingReminder || this.current); }
+
+  get current() { return this.asked && this.now() - this.asked.at < QUESTION_MINUTES * 6e4 ? this.asked : null; }
+
+  ask(text, question) {
+    this.asked = { ...question, at: this.now() };
+    return text;
   }
 
   /** Devuelve { text, sources, offersSearch, ends }. */
@@ -56,6 +79,9 @@ class Replies {
     const builder = new ReplyBuilder(now);
     const parser = new CommandParser(now);
 
+    const silenced = this.ringing && this.silence(question, parser);
+    if (silenced) return { text: silenced, ends: true };
+
     if (this.pendingReminder) {
       const pending = this.pendingReminder;
       this.pendingReminder = null;
@@ -71,7 +97,20 @@ class Replies {
       return { ...next, text: `${chosen} ${next.text}` };
     }
 
+    const waiting = this.current;
+    this.asked = null;
+    if (waiting) {
+      const text = this.answerTo(waiting, question, parser, builder);
+      if (text) return { text };
+    }
+
     let command = parser.parseAfter(question, this.lastCommand);
+    if (command.type === 'change') {
+      const text = this.change(command, parser, builder);
+      if (text) return { text };
+      // «Cambia dólares a euros» no habla de nada apuntado.
+      command = { type: 'question', text: question };
+    }
     if (this.pendingWeather) {
       const pending = this.pendingWeather;
       this.pendingWeather = null;
@@ -97,8 +136,12 @@ class Replies {
       case 'weather': return { text: await this.weather(builder, command) };
       case 'summary': return { text: await this.summary(builder, command.period) };
       case 'chats': return { text: 'Los WhatsApp solo me llegan en el iPhone. Pregúntamelo allí.' };
+      case 'cannotWrite': return { text: CANNOT_WRITE };
       case 'mail': return { text: await this.mail.answer(command) };
       case 'createReminder': return { text: this.create(command, question) };
+      case 'createEvent': return { text: this.createEvent(command, builder) };
+      case 'createAlarm': return { text: this.createAlarm(command, builder) };
+      case 'alarms': return { text: builder.alarms(this.alarms()) };
       case 'time': return { text: builder.currentTime() };
       case 'date': return { text: builder.currentDate() };
       case 'greeting': return { text: ReplyBuilder.greeting(question) };
@@ -126,6 +169,7 @@ class Replies {
   setTime({ id, title }, due, hasTime) {
     const reminder = { id, title, due, hasTime };
     this.shared.own.setReminder(reminder, this.now());
+    this.lastItem = { kind: 'task', id };
     if (!hasTime) this.pendingReminder = reminder;
     return new ReplyBuilder(this.now()).created(title, due, hasTime);
   }
@@ -138,16 +182,221 @@ class Replies {
     return this.setTime(pending, new CommandParser(this.now()).sensibleTime(pending.due), true);
   }
 
+  // MARK: Eventos y alarmas nuevos
+
+  createEvent({ title, start, hasTime, minutes }, builder) {
+    if (!title) return this.ask('¿Cómo se llama el evento?', { type: 'event', start, hasTime, minutes });
+    if (!start) return this.ask(`¿Qué día y a qué hora es «${title}»?`, { type: 'event', title, minutes });
+    const end = hasTime ? new Date(+start + (minutes ?? 60) * 6e4) : addDays(start, 1);
+    const id = randomUUID();
+    this.shared.own.setChange({ id, kind: 'event', title, start, end, isAllDay: !hasTime }, this.now());
+    this.lastItem = { kind: 'event', id };
+    return builder.createdEvent(title, start, end, !hasTime, Boolean(minutes)) + this.arrival('evento');
+  }
+
+  createAlarm({ title, at, days }, builder) {
+    if (!at) return this.ask('¿A qué hora pongo la alarma?', { type: 'alarm', title, days });
+    const alarm = { id: randomUUID(), title, at, days };
+    this.shared.own.setAlarm(alarm, this.now());
+    this.lastItem = { kind: 'alarm', id: alarm.id };
+    return builder.createdAlarm({ ...alarm, date: nextRing(alarm, this.now()) ?? at }) + this.once('alarma', ' Sonará en este ordenador, si está encendido.');
+  }
+
+  /** Con la alarma sonando, «para» la apaga y «diez minutos más» la repite. Devuelve null si se habla de otra cosa. */
+  silence(text, parser) {
+    const words = orders.wordsOf(text).filter(({ key }) => !['mas', 'alfred', 'dame', 'otros', 'gracias'].includes(key));
+    const amount = orders.tailAmount(parser, parser.simplify(words.map(({ raw }) => raw).join(' ')));
+    const command = parser.parse(text);
+    const minutes = amount?.minutes ?? (command.type === 'change' && command.action === 'edit' ? 10 : null);
+    if (minutes) {
+      this.ringing.snooze(minutes);
+      return `Vale, te aviso otra vez en ${minutes === 1 ? 'un minuto' : `${minutes} minutos`}.`;
+    }
+    const isOver = ['stop', 'thanks', 'greeting', 'acknowledgment'].includes(command.type)
+      || (command.type === 'change' && command.action === 'delete' && !command.title && !command.isAll);
+    if (!isOver) return null;
+    this.ringing.stop();
+    return 'Alarma apagada.';
+  }
+
+  /** Lo que solo hace falta explicar la primera vez. */
+  once(key, text) {
+    const told = this.settings.told ?? {};
+    if (told[key]) return '';
+    this.settings.told = { ...told, [key]: true };
+    return text;
+  }
+
+  /** Cuándo verá el cambio el iPhone. */
+  arrival(key) {
+    const { hasApple, appliesChanges } = this.shared.memory;
+    if (!hasApple) return this.once(`${key}-solo`, ' De momento solo está aquí: para llevarlo al iPhone, activa allí la memoria compartida.');
+    if (!appliesChanges) return this.once(`${key}-antiguo`, ' Llegará al iPhone cuando instales allí la versión nueva de Alfred.');
+    return this.once(key, ' Llegará al iPhone cuando Alfred esté abierto allí.');
+  }
+
+  // MARK: Cambiar y borrar
+
+  /** Todo lo que se puede cambiar, con la misma forma. */
+  items() {
+    const now = this.now();
+    return [
+      ...this.tasks().map((task) => ({ kind: 'task', id: task.id, title: task.title, date: task.due, hasTime: task.hasTime })),
+      ...knownEvents(this.shared.memory).filter((event) => event.end > now)
+        .map((event) => ({ kind: 'event', id: event.id, title: event.title, date: event.start, hasTime: !event.isAllDay, end: event.end })),
+      ...this.alarms(),
+    ].sort((a, b) => (a.date ?? Infinity) - (b.date ?? Infinity));
+  }
+
+  alarms() {
+    const now = this.now();
+    const here = this.shared.own.data.device.id;
+    return this.shared.memory.alarms.map((alarm) => ({ kind: 'alarm', id: alarm.id, title: alarm.title, date: nextRing(alarm, now), hasTime: true,
+      days: alarm.days, device: alarm.device, from: alarm.device === here ? null : alarm.from ?? 'otro dispositivo' }))
+      .filter((alarm) => alarm.date).sort((a, b) => a.date - b.date);
+  }
+
+  /** Devuelve null si la frase no hablaba de nada apuntado. */
+  change(order, parser, builder) {
+    const all = this.items();
+    const ofKind = order.kind ? all.filter((item) => item.kind === order.kind) : all;
+    if (order.isPronoun && !order.title) {
+      const last = this.lastItem && all.find((item) => item.kind === this.lastItem.kind && item.id === this.lastItem.id);
+      return last ? this.apply(order, [last], parser, builder) : 'No sé a qué te refieres. Dime su nombre, por favor.';
+    }
+    if (order.isAll) {
+      const found = orders.matches(ofKind, order, this.now());
+      if (!order.kind) return 'Dime si quieres borrar los recordatorios, los eventos o las alarmas.';
+      if (!found.length) return builder.notFound(order);
+      if (order.kind === 'event' && order.day === null) return 'Son muchos eventos de golpe. Dime de qué día los borro.';
+      return this.apply(order, found.slice(0, LONGEST_ALL), parser, builder);
+    }
+    let found = orders.matches(ofKind, order, this.now());
+    // Lo que alguien llama evento puede estar apuntado como recordatorio.
+    if (!found.length && order.title) found = orders.matches(all, order, this.now());
+    if (!found.length) return order.isSure ? builder.notFound(order) : null;
+    // De algo que se repite, la próxima vez.
+    if (found.length > 1 && found.every((item) => item.kind === 'event' && item.title === found[0].title)) found = [found[0]];
+    if (found.length > 1) return this.ask(builder.whichOne(found), { type: 'which', order, items: found });
+    return this.apply(order, found, parser, builder);
+  }
+
+  apply(order, items, parser, builder) {
+    const [item] = items;
+    if (items.some((each) => !each.id)) return 'Para cambiar tus eventos necesito que instales en el iPhone la versión nueva de Alfred.';
+    if (items.length === 1) this.lastItem = { kind: item.kind, id: item.id };
+    if (order.action === 'delete') return this.ask(builder.confirmDelete(items), { type: 'delete', items });
+    if (order.action === 'complete') {
+      if (item.kind !== 'task') return 'Solo puedo dar por hechos los recordatorios.';
+      this.save(item, { isDone: true });
+      return builder.completed(item) + this.arrival('cambio');
+    }
+    if (order.newTitle) return this.edit(item, { title: order.newTitle }, builder);
+    const when = order.when || order.shift ? orders.newDateFor(parser, item, order) : null;
+    if (when) return this.edit(item, when, builder);
+    return this.ask(`¿Qué cambio en ${builder.full(item)}? Dime el día, la hora o, por ejemplo, «llámalo cena con Ana».`, { type: 'edit', item });
+  }
+
+  edit(item, change, builder) {
+    if (item.kind === 'alarm' && change.date && !change.hasTime) return this.ask('¿A qué hora pongo la alarma?', { type: 'edit', item });
+    const edited = { ...item, ...change };
+    this.save(item, change);
+    this.lastItem = { kind: item.kind, id: item.id };
+    return builder.changed(edited) + (item.kind === 'alarm' ? '' : this.arrival('cambio'));
+  }
+
+  /** Guarda el cambio donde toca: lo pedido en un ordenador, en `reminders`; lo que nació en Apple, en `changes`. */
+  save(item, change) {
+    const { own, memory } = this.shared;
+    const now = this.now();
+    const next = { ...item, ...change };
+    if (item.kind === 'alarm') {
+      const alarm = memory.alarms.find((each) => each.id === item.id);
+      own.setAlarm({ ...alarm, title: next.title, at: change.date ?? alarm.at, isOn: !change.isDeleted }, now);
+    } else if (item.kind === 'event') {
+      const length = item.end - item.date;
+      const isAllDay = !next.hasTime;
+      const end = isAllDay === !item.hasTime ? new Date(+next.date + length) : isAllDay ? addDays(next.date, 1) : new Date(+next.date + 36e5);
+      own.setChange({ id: item.id, kind: 'event', title: next.title, start: next.date, end, isAllDay, isDeleted: change.isDeleted }, now);
+    } else {
+      const task = { id: item.id, title: next.title, due: next.date, hasTime: next.hasTime, isDone: change.isDone, isDeleted: change.isDeleted };
+      if (memory.reminders.some((each) => each.id === item.id)) own.setReminder(task, now);
+      else own.setChange({ ...task, kind: 'task' }, now);
+    }
+  }
+
+  /** La respuesta a lo que Alfred acaba de preguntar. Devuelve null si se ha cambiado de tema. */
+  answerTo(waiting, text, parser, builder) {
+    const answer = orders.confirmation(text);
+    const isStop = parser.parse(text).type === 'stop';
+    if (answer === false) return waiting.type === 'delete' ? 'Vale, no borro nada.' : 'Vale, lo dejo como está.';
+    if (isStop) return null;
+    switch (waiting.type) {
+      case 'delete':
+        if (!answer) return null;
+        for (const item of waiting.items) this.save(item, { isDeleted: true });
+        return builder.deleted(waiting.items) + (waiting.items[0].kind === 'alarm' ? '' : this.arrival('cambio'));
+      case 'which': {
+        const index = orders.ordinal(text, waiting.items.length);
+        const found = index === null ? orders.matches(waiting.items, orders.target(parser, orders.wordsOf(text)), this.now()) : [waiting.items[index]];
+        if (found.length === waiting.items.length) return null;
+        return found.length === 1 ? this.apply(waiting.order, found, parser, builder) : null;
+      }
+      case 'edit': {
+        const name = /^\s*(?:que se llame|ll[aá]mal[oa]|se llama|ponle)\s+(.+)$/iu.exec(text)?.[1].replace(/[.!]+$/, '');
+        if (name) return this.edit(waiting.item, { title: name[0].toUpperCase() + name.slice(1) }, builder);
+        const when = orders.newDateFor(parser, waiting.item, { when: text });
+        return when ? this.edit(waiting.item, when, builder) : null;
+      }
+      case 'event': {
+        if (!waiting.title) return this.createEvent({ ...waiting, title: capital(text.replace(/^\s*se llama\s+/i, '').replace(/[.!¡¿?]+/g, '').trim()) }, builder);
+        const when = parser.reminderDate(text, null);
+        return when ? this.createEvent({ ...waiting, start: when.date, hasTime: when.hasTime }, builder) : null;
+      }
+      default: {
+        const at = parser.reminderDate(text, null) && orders.alarmTime(parser, orders.hourWords(parser, text), waiting.days.length > 0);
+        return at ? this.createAlarm({ ...waiting, at }, builder) : null;
+      }
+    }
+  }
+
+  // MARK: Desde la notificación
+
+  /** «Hecho», «En 10 minutos» o lo que se escriba: «mañana a las nueve». Devuelve lo que ha hecho. */
+  answerNotice(id, answer) {
+    const now = this.now();
+    const item = this.items().find((each) => each.kind === 'task' && each.id === id);
+    const builder = new ReplyBuilder(now);
+    if (!item) return 'Ese recordatorio ya no está.';
+    if (answer === 'done') {
+      this.save(item, { isDone: true });
+      return builder.completed(item);
+    }
+    if (typeof answer === 'number') return this.edit(item, { date: new Date(+now + answer * 6e4), hasTime: true }, builder);
+    const parser = new CommandParser(now);
+    const keys = orders.wordsOf(answer).map((word) => word.key);
+    if (keys.some((key) => ['hecho', 'hecha', 'listo', 'lista', 'ya'].includes(key))) return this.answerNotice(id, 'done');
+    if (['borralo', 'eliminalo', 'cancelalo'].includes(keys.join(' '))) {
+      this.save(item, { isDeleted: true });
+      return builder.deleted([item]);
+    }
+    const amount = orders.tailAmount(parser, parser.simplify(answer));
+    const when = parser.reminderDate(answer, null);
+    const date = when ? (when.hasTime ? when.date : parser.sensibleTime(when.date)) : amount && new Date(+now + amount.minutes * 6e4);
+    return date ? this.edit(item, { date, hasTime: true }, builder) : null;
+  }
+
   // MARK: Tareas y eventos
 
   tasks() { return pendingTasks(this.shared.memory); }
 
   events(builder, period, importantOnly) {
-    const { agenda } = this.shared.memory;
-    if (!agenda) return 'Aún no conozco tu calendario: abre Alfred en el iPhone o en el iPad con la memoria compartida activada.';
+    const { memory } = this.shared;
+    const known = knownEvents(memory);
+    if (!memory.agenda && !known.length) return 'Aún no conozco tu calendario: abre Alfred en el iPhone o en el iPad con la memoria compartida activada.';
     const { start, end } = interval(period, this.now());
     // Un evento de varios días puede haber empezado antes.
-    const events = agenda.events.filter((event) => event.start < end && (event.start >= start || event.end > start));
+    const events = known.filter((event) => event.start < end && (event.start >= start || event.end > start));
     return builder.events(events, period, importantOnly);
   }
 
