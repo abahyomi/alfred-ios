@@ -246,6 +246,7 @@ final class Assistant {
     // MARK: - Cambios de estado
 
     private func keepListening() {
+        Interpreter.prepare()
         work?.cancel()
         stopListening()
         state = .listening
@@ -316,6 +317,7 @@ final class Assistant {
 
     private func called() {
         isAwaitingName = false
+        Interpreter.prepare()
         isInConversation = true
         wasCalled = true
         partialText = ""
@@ -582,10 +584,11 @@ final class Assistant {
                         question = only
                         command = CommandParser().parse(only)
                     }
+                case .advice: return Reply(text: await advice(question))
                 case .find(let what): return Reply(text: try await planner.find(what))
                 case .fact(let fact): return Reply(text: teacher.learn(fact: fact))
                 case .chat:
-                    if let text = await OpenQuestions.answer(question, context: nil, after: lastSearch, facts: lessons) { return Reply(text: text) }
+                    if let text = await OpenQuestions.chat(question, talk: recentMessages, facts: lessons) { return Reply(text: text) }
                 case .unable: return Reply(text: "Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. \(Lessons.howTo)")
                 case .question(let whole): command = .question(whole)
                 case nil: break
@@ -722,6 +725,17 @@ final class Assistant {
         }
         let warning = await notify(pending.identifier, title: pending.title, at: due)
         return ReplyBuilder().created(title: pending.title, due: due, hasTime: true) + warning
+    }
+
+    /// Lo que hace falta para pensar sobre el día de la persona. No sale del dispositivo.
+    private func advice(_ question: String) async -> String {
+        let builder = ReplyBuilder()
+        var data = [builder.currentDate(), builder.currentTime(), await summary(.today, builder: builder)]
+        if let events = try? await agenda.events(in: .week) { data.append(builder.events(events, period: .week, importantOnly: false)) }
+        if let tasks = try? await agenda.tasks() { data.append(builder.tasks(tasks, period: .week)) }
+        if let (forecast, place) = try? await weather.forecast(city: nil) { data.append(builder.weather(forecast, period: .week, place: place)) }
+        let known = data.joined(separator: "\n").prefix(5000)
+        return await OpenQuestions.advise(question, agenda: String(known), talk: recentMessages, facts: lessons) ?? data[2]
     }
 
     /// Si falla una parte (por ejemplo, sin conexión no hay clima), se cuenta el resto.

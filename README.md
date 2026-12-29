@@ -45,7 +45,8 @@ Si no dices la hora:
 
 Las frases evidentes («¿qué tareas tengo hoy?») se resuelven con reglas, al momento. Con las demás, si el dispositivo tiene Apple Intelligence
 (iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26), decide ese modelo por el sentido, lo que se acaba de hablar y lo
-que le has enseñado: «¿con quién he quedado?», «al final no voy al dentista». Es gratuito y no envía nada fuera. Hay que tener activado
+que le has enseñado: «¿con quién he quedado?», «al final no voy al dentista». También aconseja con tu agenda, tus tareas
+y el tiempo («¿me da tiempo a ir al gimnasio antes de la reunión?»), charla y escribe textos. Es gratuito y no envía nada fuera. Hay que tener activado
 **Ajustes > Apple Intelligence y Siri**. Sin él, se usan solo las reglas.
 
 Si se equivoca, corrígele: «no, me refiero a mis citas». Lo hace y pregunta si lo recuerda para la próxima vez.
