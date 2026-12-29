@@ -33,8 +33,28 @@ function paintMessages() {
   $('messages').scrollTop = $('messages').scrollHeight;
 }
 
+const BRAIN = {
+  none: ['Alfred puede entenderte por el sentido de lo que dices, charlar y aconsejarte con tu agenda. Es gratis y no saca nada de este ordenador.', 'download', 'Descargar'],
+  unfit: ['Este ordenador no tiene memoria suficiente para la inteligencia propia. Alfred te entiende con sus propias reglas.'],
+  downloading: ['Descargando. Puedes seguir usando Alfred.', 'cancel', 'Parar la descarga'],
+  opening: ['Abriéndola. Tarda alrededor de un minuto cada vez que se abre Alfred.', 'remove', 'Quitarla'],
+  ready: ['Activa.', 'remove', 'Quitarla'],
+  failed: ['', 'download', 'Volver a intentarlo'],
+};
+
+function paintBrain({ state, progress, problem, size }) {
+  const [text, action, label] = BRAIN[state];
+  $('brain-status').textContent = problem ?? (state === 'downloading' ? `${text} ${progress} %` : text);
+  $('brain-progress').hidden = state !== 'downloading';
+  $('brain-progress').value = progress;
+  $('brain-action').hidden = !action;
+  $('brain-action').textContent = state === 'none' ? `${label} (${(size / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB)` : label ?? '';
+  $('brain-action').onclick = () => alfred.brain(action);
+}
+
 function paintSettings() {
-  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing, lessons } = view.settings;
+  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing, lessons, brain } = view.settings;
+  paintBrain(brain);
   $('sharing').textContent = sharing.problem ?? (sharing.folder
     ? `Alfred comparte la conversación, los recordatorios, las tareas y los eventos en ${sharing.folder}.`
     : 'No encuentro iCloud Drive en este ordenador. Instala iCloud para Windows, inicia sesión y activa iCloud Drive; Alfred lo detectará solo.');

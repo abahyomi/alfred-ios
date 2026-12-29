@@ -120,11 +120,14 @@ function opening(text) {
   return result;
 }
 
+const pagesIn = (json) => [...(json?.query?.pages ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).filter((page) => page.extract && page.fullurl);
+
+/** El principio de los artículos encontrados, para que lo lea el modelo. */
+const wikipediaText = (json) => pagesIn(json).slice(0, 3).map((page) => `${page.title}: ${clean(page.extract).slice(0, 1500)}`).join('\n\n');
+
 /** La frase que mejor responde: { text, source, isAnswer } o null. */
 function wikipediaMatch(json, question) {
-  const pages = [...(json?.query?.pages ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .filter((page) => page.extract && page.fullurl)
-    .map((page) => ({ text: clean(page.extract), source: { title: `Wikipedia: ${page.title}`, url: page.fullurl } }));
+  const pages = pagesIn(json).map((page) => ({ text: clean(page.extract), source: { title: `Wikipedia: ${page.title}`, url: page.fullurl } }));
   if (!pages.length) return null;
   const first = { text: opening(pages[0].text), source: pages[0].source };
   const keys = split(question).map((word) => word.key);
@@ -151,4 +154,4 @@ function wikipediaMatch(json, question) {
   return best.score >= 0.7 ? { text: best.text, source: best.source, isAnswer: true } : { ...first, isAnswer: false };
 }
 
-module.exports = { forecastURL, cityURL, exaRequest, exaReply, wikipediaURL, wikipediaMatch, topic, opening };
+module.exports = { forecastURL, cityURL, exaRequest, exaReply, wikipediaURL, wikipediaMatch, wikipediaText, topic, opening };

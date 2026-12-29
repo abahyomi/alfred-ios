@@ -157,6 +157,10 @@ class ReplyBuilder {
     return `He encontrado varios: ${items.slice(0, 4).map((item) => this.short(item)).join('; ')}.${more} ¿Cuál?`;
   }
 
+  found(items) {
+    return `Tienes ${items.slice(0, 4).map((item) => this.full(item)).join('; ')}.${items.length > 4 ? ` Y ${items.length - 4} más.` : ''}`;
+  }
+
   deleted(items) { return items.length === 1 ? `Hecho. He borrado ${items[0].title ? this.full({ ...items[0], date: null, days: [] }) : this.full(items[0])}.` : `Hecho. He borrado ${items.length} ${nouns[items[0].kind][1]}.`; }
 
   /** `item` ya lleva los datos nuevos. */

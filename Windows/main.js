@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Assistant } = require('./assistant');
+const { Brain, modelFor } = require('./brain');
 const { Listener } = require('./listener');
 const { Mail } = require('./mail');
 const { Notices } = require('./notices');
@@ -154,7 +155,11 @@ function start() {
   });
   const online = new Online((url, options) => net.fetch(url, options));
   const mail = new Mail(settings);
-  const replies = new Replies({ shared, online, mail, settings });
+  const brain = new Brain({
+    folder: path.join(data, 'inteligencia'), model: modelFor(os.totalmem()), fetch: (url, options) => net.fetch(url, options), onChange: () => paint(),
+    launch: (file) => utilityProcess.fork(path.join(__dirname, 'mind.js'), [file], { serviceName: 'Inteligencia de Alfred' }),
+  });
+  const replies = new Replies({ shared, online, mail, settings, brain });
 
   const engine = new Engine((message) => {
     if (message.type === 'heard') listener.heard(message);
@@ -190,6 +195,7 @@ function start() {
     settings: {
       hasKey: Boolean(settings.exaKey), mail: settings.mailAccounts.map(({ address }) => address), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
       shortcut: globalShortcut.isRegistered(SHORTCUT), version: app.getVersion(), sharing: shared.status,
+      brain: brain.status,
       lessons: shared.memory.lessons.map(({ id, kind, trigger, text }) => ({ id, kind, trigger, text })),
     },
   });
@@ -321,6 +327,7 @@ function start() {
       if (lesson) shared.own.setLesson({ ...lesson, isDeleted: true });
       paint();
     },
+    brain: (action) => { ({ download: () => brain.download(), cancel: () => brain.cancel(), remove: () => brain.remove() })[action]?.(); },
     clear: () => { shared.own.clearMessages(); paint(); },
     opensAtLogin: (value) => { app.setLoginItemSettings({ openAtLogin: value === true, args: ['--oculto'] }); paint(); },
   };
@@ -365,5 +372,6 @@ function start() {
     notices.close();
     shared.close();
     engine.close();
+    brain.close();
   });
 }

@@ -4,7 +4,7 @@ name: Evaluar modelos
 on:
   push:
     branches: ["claude/**"]
-    paths: ["evaluacion/**", "Windows/mind.js", "Windows/core/meaning.js", ".github/workflows/evaluar.yml"]
+    paths: ["evaluacion/**"]
 
 permissions:
   contents: write

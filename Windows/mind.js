@@ -9,7 +9,7 @@ async function open(modelPath) {
   const model = await llama.loadModel({ modelPath });
   const chatWrapper = () => resolveChatWrapper(model, { customWrapperSettings: { qwen: { thoughts: 'discourage' }, gemma4: { reasoning: false } } });
   const sessions = {};
-  const grammars = new Map();
+  let grammar;
   /** Entender y conversar llevan memorias separadas, para no releer las instrucciones cada vez. */
   const sessionFor = async (key) => {
     sessions[key] ??= new LlamaChatSession({ contextSequence: (await model.createContext({ contextSize: 4096 })).getSequence(), chatWrapper: chatWrapper() });
@@ -18,9 +18,9 @@ async function open(modelPath) {
   return async ({ system, examples = [], prompt, schema, maxTokens }, signal) => {
     const session = await sessionFor(schema ? 'meaning' : 'talk');
     session.setChatHistory([{ type: 'system', text: system }, ...examples.flatMap(([user, reply]) => [{ type: 'user', text: user }, { type: 'model', response: [reply] }])]);
-    if (schema && !grammars.has(schema)) grammars.set(schema, await llama.createGrammarForJsonSchema(schema));
+    if (schema) grammar ??= await llama.createGrammarForJsonSchema(schema);
     const text = await session.prompt(prompt, {
-      grammar: grammars.get(schema), maxTokens, temperature: schema ? 0 : 0.5, signal, stopOnAbortSignal: true, budgets: { thoughtTokens: 0 },
+      grammar: schema && grammar, maxTokens, temperature: schema ? 0 : 0.5, signal, stopOnAbortSignal: true, budgets: { thoughtTokens: 0 },
     });
     return schema ? JSON.parse(text) : text;
   };

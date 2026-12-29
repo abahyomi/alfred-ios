@@ -30,8 +30,8 @@ class Online {
 
   forecast({ latitude, longitude }) { return this.weatherData(web.forecastURL(latitude, longitude)); }
 
-  /** Responde con Exa si hay clave y, si no, con Wikipedia. */
-  async answer(question, key, previous) {
+  /** Responde con Exa si hay clave y, si no, con Wikipedia. `read` busca la respuesta en lo que dice Wikipedia, si hay modelo. */
+  async answer(question, key, previous, read = null) {
     try {
       let warning = '';
       if (key) {
@@ -41,6 +41,8 @@ class Online {
       }
       const { json } = await this.load(web.wikipediaURL(question, previous), { headers: { 'Api-User-Agent': 'AlfredApp/1.0 (asistente personal de voz)' } });
       const match = web.wikipediaMatch(json, question);
+      const found = match && read && await read(web.wikipediaText(json));
+      if (found) return { text: `${warning}Según Wikipedia: ${found}`, sources: [match.source], offersSearch: !key };
       const text = !match ? 'No he encontrado la respuesta. Si la sabes, enséñamela: di «aprende que…».'
         : match.isAnswer ? `Según Wikipedia: ${match.text}`
           : `No he encontrado la respuesta exacta. Esto es lo más parecido en Wikipedia: ${match.text}`;

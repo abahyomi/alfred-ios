@@ -21,7 +21,7 @@ La misma cara, voz y forma de entender que en iPhone y iPad, con la memoria comp
 - Avisa de los recordatorios con hora mientras está en marcha. Se abre solo al encender el ordenador; se quita en los ajustes.
 - No puede leer Calendario ni Recordatorios de Apple: sabe lo que dejó escrito el iPhone o el iPad la última vez que se abrió Alfred.
 - Lo que se pide o se cambia aquí llega al iPhone cuando se abre Alfred allí o cuando iOS lo despierta, sin hora fija. Para cambiar eventos hace falta allí una versión que los entienda.
-- No tiene el modelo de Apple Intelligence: entiende las frases con las mismas reglas que el iPhone 14.
+- **Inteligencia propia:** en **Ajustes > Inteligencia propia** se descarga una vez un modelo gratuito que funciona dentro del ordenador, sin internet. Con él entiende las frases por su sentido, charla, aconseja con la agenda y lee Wikipedia para contestar. Con 12 GB de memoria o más usa Gemma 4 E2B (3,1 GB de disco); con 8 GB, Qwen3 1.7B (1,1 GB). Los dos tienen licencia Apache 2.0. Con menos memoria, o sin descargarlo, entiende con las mismas reglas que el iPhone 14.
 
 ## Para desarrollar
 
@@ -30,3 +30,5 @@ GitHub Actions compila el instalador, lo prueba en Windows y lo deja partido en 
 
 - `core/`: traducción de `Core/` de Swift. Si cambia una regla hay que cambiarla en los dos lados; las pruebas son las mismas.
 - `main.js`: ventana, icono junto al reloj y avisos. `engine.js`: oído y voz, en un proceso aparte. `ui/`: la pantalla.
+- `brain.js`: descarga y abre el modelo. `mind.js`: el modelo, en otro proceso. `core/meaning.js`: qué se le pregunta para entender una frase. `core/talk.js`: para conversar.
+- `evaluacion/`, en la raíz: mide cuántas frases entiende cada modelo junto con las reglas. `nuevas.json` no se usa para afinar nada: sirve para comprobar.

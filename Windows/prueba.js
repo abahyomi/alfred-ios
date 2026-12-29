@@ -73,11 +73,12 @@ function record(phrases) {
     const own = () => JSON.parse(fs.readFileSync(path.join(shared, 'pc.json'), 'utf8'));
     assert.equal(own().reminders[0].title, 'Beber agua');
     assert.equal(own().messages.length, 6);
-    const say = async (text, reply) => {
+    const say = async (text, reply, longest = 10_000) => {
+      const before = await page.locator('#messages .assistant').count();
       await page.fill('#draft', text);
       await page.keyboard.press('Enter');
-      await page.locator('#messages .assistant').last().filter({ hasText: reply }).waitFor({ timeout: 10_000 });
-      await wait(status, 'Di «Alfred»', 20_000);
+      await page.locator('#messages .assistant').nth(before).filter({ hasText: reply }).waitFor({ timeout: longest });
+      await wait(status, 'Di «Alfred»', 60_000);
     };
     await say('Cancela el dentista', '¿Borro el evento «Dentista»');
     await say('Sí', 'He borrado el evento «Dentista»');
@@ -101,6 +102,21 @@ function record(phrases) {
     await page.locator('#mail-form').scrollIntoViewIfNeeded();
     await page.locator('#clear').scrollIntoViewIfNeeded();
     await capture('7-correo');
+    // La inteligencia propia: descargarla, abrirla y entender lo que las reglas no saben.
+    await page.locator('#brain-action').scrollIntoViewIfNeeded();
+    await page.click('#brain-action');
+    await wait(page.locator('#brain-status'), /\d+ %/, 60_000);
+    await capture('9-descarga');
+    await wait(page.locator('#brain-status'), 'Activa', 600_000);
+    await capture('10-inteligencia');
+    await page.click('#settings-close');
+    await say('Pega un silbido mañana a las cinco para recoger a la niña', /Te recordaré «Recoger a la niña» mañana a las 17:00/, 40_000);
+    await say('¿Voy muy liado mañana?', /Cena con Ana/, 40_000);
+    await say('Al final no ceno con Ana', '¿Borro el evento «Cena con Ana»', 40_000);
+    await say('No', 'no borro nada');
+    await say('Hoy ha sido un día horrible', /\S/, 60_000);
+    await say('¿Me da tiempo a ir al gimnasio mañana antes de la cena?', /\S/, 90_000);
+    await capture('11-entiende');
     await page.waitForTimeout(8000);
     assert.match(fs.readFileSync(path.join(data, 'ajustes.json'), 'utf8'), /Beber agua\|/);
     console.log('Todo funciona');

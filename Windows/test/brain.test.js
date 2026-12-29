@@ -1,0 +1,104 @@
+'use strict';
+const { now } = require('./fixture');
+const { createHash } = require('node:crypto');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+const { equal, deepEqual, match, ok } = require('node:assert/strict');
+const { Brain } = require('../brain');
+const { meaning, request, INTENTS } = require('../core/meaning');
+const { CommandParser } = require('../core/parser');
+const { clean } = require('../core/talk');
+const { Replies } = require('../replies');
+const { SharedFolder } = require('../shared-folder');
+
+const action = (intent, what = '', when = '', city = '') => ({ intent, what, when, city });
+
+test('lo que decide el modelo se convierte en algo que Alfred sabe hacer', () => {
+  const parser = new CommandParser(now);
+  const types = (phrase, ...actions) => meaning(actions, phrase).sentences.map((each) => parser.parse(each).type);
+  deepEqual(types('Pega un silbido a las cinco para recoger a la niña', action('reminder', 'recoger a la niña', 'a las cinco')), ['createReminder']);
+  deepEqual(types('¿voy muy liado mañana?', action('agenda', '', 'mañana')), ['summary']);
+  deepEqual(types('la hora y el tiempo en Teror', action('time'), action('weather', '', '', 'Teror')), ['time', 'weather']);
+  deepEqual(types('Lo del jefe se pasa a las once', action('change', 'lo del jefe', 'a las once')), ['change']);
+  deepEqual(types('Cállate un rato', action('end')), ['stop']);
+  for (const intent of INTENTS) ok(meaning([action(intent, 'médico', 'mañana')], 'el médico mañana').type, intent);
+});
+
+test('no deja que el modelo se invente nada', () => {
+  equal(meaning([action('delete', 'dentista')], 'quita eso').type, 'question');
+  equal(meaning([action('reminder', 'llamar a Luis', 'mañana a las tres')], 'llamar a Luis').type, 'question');
+  // Lo que sabe de la persona no puede acabar en una búsqueda en internet.
+  equal(meaning([action('knowledge', '¿Qué cura la diabetes de mi madre Ana?')], '¿Y eso se cura?').text, '¿Y eso se cura?');
+  equal(meaning([action('tellsFact', 'mi hijo se llama Leo')], 'tengo un hijo').type, 'chat');
+});
+
+test('distingue lo evidente de lo dudoso', () => {
+  const parser = new CommandParser(now);
+  const isCertain = (text) => parser.isCertain(parser.parse(text), text);
+  for (const text of ['¿Qué tareas tengo hoy?', 'Recuérdame comprar pan', '¿Quién pintó Las Meninas?', '¿Qué hora es?', '¿Qué tiempo hace en Telde?']) ok(isCertain(text), text);
+  for (const text of ['Tengo médico mañana a las once', '¿Me llevo una rebeca?', 'Escríbeme un mensaje para mi primo', 'Me aburro']) ok(!isCertain(text), text);
+});
+
+function setUp(t, think) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'alfred-'));
+  const shared = new SharedFolder({ device: { id: 'pc', name: 'PC', kind: 'windows' }, localFile: path.join(folder, 'm.json'), chosen: folder, onChange() {} });
+  const asked = [];
+  t.after(() => shared.close());
+  const brain = { isReady: true, think: async (each) => { asked.push(each); return think(each); } };
+  const online = { answer: async (question) => ({ text: `Busco: ${question}` }), forecast() {}, city() {} };
+  const replies = new Replies({ shared, online, mail: {}, settings: { told: {} }, brain, now: () => now });
+  return { replies, shared, asked };
+}
+
+test('usa el modelo solo si hay duda y le cuenta lo que sabe', async (t) => {
+  const { replies, shared, asked } = setUp(t, ({ schema, prompt }) => (schema
+    ? [action(/compra/.test(prompt.split('Frase:')[1]) ? 'advice' : 'reminder', 'recoger a la niña', 'a las cinco')] : 'Sí, te *da* tiempo. 😀'));
+  match((await replies.reply('¿Qué hora es?')).text, /10:00|1[0-9]:/);
+  equal(asked.length, 0);
+  match((await replies.reply('Pega un silbido a las cinco para recoger a la niña')).text, /Te recordaré «Recoger a la niña»/);
+  equal(shared.memory.reminders.length, 1);
+  await replies.reply('Aprende que vivo en Teror');
+  equal((await replies.reply('¿Llego a hacer la compra?')).text, 'Sí, te da tiempo.');
+  match(asked.at(-1).prompt, /Recoger a la niña/);
+  match(asked.at(-1).prompt, /Vivo en Teror/);
+});
+
+test('si el modelo no contesta, siguen valiendo las reglas', async (t) => {
+  const { replies } = setUp(t, () => null);
+  match((await replies.reply('Tengo que comprar pan mañana')).text, /Comprar pan/);
+  match((await replies.reply('¿Llego a hacer la compra?')).text, /Busco: ¿Llego/);
+});
+
+test('lo que se lee en voz alta no lleva adornos', () => {
+  equal(clean('**Hola** 😀\n- uno'), 'Hola - uno');
+  equal(clean('NO ESTÁ.'), null);
+  ok(request('hola').system.includes('tellsFact'));
+});
+
+test('descarga el modelo, sigue si se corta y lo comprueba', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'alfred-'));
+  const content = Buffer.from('0123456789');
+  const model = { file: 'm.gguf', url: 'https://x/m', size: 10, sha: createHash('sha256').update(content).digest('hex') };
+  const ranges = [];
+  const fetch = async (url, { headers }) => {
+    ranges.push(headers.Range);
+    const start = Number(/\d+/.exec(headers.Range ?? '')?.[0] ?? 0);
+    return { ok: true, status: start ? 206 : 200, body: (async function* body() { yield content.subarray(start, start ? 10 : 4); })() };
+  };
+  const child = Object.assign(new EventEmitter(), { kill() {}, postMessage(message) { setImmediate(() => child.emit('message', { type: 'thought', id: message.id, result: 'sí' })); } });
+  const brain = new Brain({ folder, model, fetch, launch: () => child });
+  brain.think({}).then((result) => equal(result, null));
+  const { setTimeout: wait } = global;
+  global.setTimeout = (action, time) => wait(action, Math.min(time, 5));
+  await brain.download();
+  global.setTimeout = wait;
+  deepEqual(ranges, [undefined, 'bytes=4-']);
+  equal(brain.state, 'opening');
+  child.emit('message', { type: 'ready' });
+  equal(await brain.think({}), 'sí');
+  equal(new Brain({ folder, model, launch: () => child }).state, 'opening');
+  equal(new Brain({ folder, model: null }).state, 'unfit');
+});

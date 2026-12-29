@@ -7,6 +7,8 @@ const orders = require('./core/orders');
 const { interval, addDays } = require('./core/dates');
 const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
 const { CANNOT_WRITE, tellChats } = require('./core/mail');
+const { request, meaning } = require('./core/meaning');
+const talk = require('./core/talk');
 const { AssistantError } = require('./online');
 const { Teacher } = require('./teacher');
 const lessons = require('./core/lessons');
@@ -20,8 +22,8 @@ const capital = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 class Replies {
   /** settings: { city, exaKey, told } con lectura y escritura. */
-  constructor({ shared, online, mail, settings, now = () => new Date() }) {
-    Object.assign(this, { shared, online, mail, settings, now });
+  constructor({ shared, online, mail, settings, brain = null, now = () => new Date() }) {
+    Object.assign(this, { shared, online, mail, settings, brain, now });
     /** El recordatorio al que le falta la hora. */
     this.pendingReminder = null;
     /** Un «recuérdame» al que le falta el qué. */
@@ -148,13 +150,66 @@ class Replies {
         command = parser.parse(question);
       }
     }
+    const { answers, related } = lessons.factsFor(question, this.teacher.known);
+    if (command.type === 'question' && answers.length) return { text: lessons.tell(answers) };
+    // Las reglas son inmediatas, pero solo valen si no hay duda. Si la hay, decide el modelo por el sentido y lo hablado.
+    if (this.brain?.isReady && !parser.isCertain(command, question)) {
+      const known = { context: this.recentTalk, facts: talk.notes(this.teacher.known) };
+      const actions = await this.brain.think(request(question, known));
+      const meant = actions && meaning(actions, question, { ...known, search: this.lastSearch });
+      switch (meant?.type) {
+        case 'requests': {
+          const useful = meant.sentences.filter((each) => parser.parse(each).type !== 'question');
+          if (useful.length > 1) return this.run(useful.map((each) => ['ask', each]), parser, builder);
+          if (useful.length) command = parser.parse(question = useful[0]);
+          if (command.type === 'change') return { text: this.change(command, parser, builder) ?? builder.notFound(command) };
+          break;
+        }
+        case 'find': return { text: this.find(meant.text, parser, builder) };
+        case 'fact': {
+          const learned = this.teacher.reply(`aprende que ${meant.text}`, null, parser);
+          if (learned) return { text: learned };
+          break;
+        }
+        case 'advice': return { text: await this.advice(question, known, builder) };
+        case 'chat': {
+          const text = talk.clean(await this.brain.think(talk.chat(question, known)));
+          if (text) return { text };
+          break;
+        }
+        case 'unable': return { text: `Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. ${lessons.HOW_TO}` };
+        case 'question': command = { type: 'question', text: meant.text }; break;
+        default:
+      }
+    }
     if (command.type === 'question') {
-      const { answers, related } = lessons.factsFor(question, this.teacher.known);
-      if (answers.length) return { text: lessons.tell(answers) };
       if (related.length) return { text: lessons.tellRelated(related) };
       if (lessons.isAboutPerson(question)) return { text: lessons.UNKNOWN_FACT };
     }
     return this.carryOut(command, question, builder);
+  }
+
+  /** Los últimos mensajes, solo para el modelo del propio ordenador. */
+  get recentTalk() {
+    return this.shared.memory.messages.slice(0, -1).slice(-6).filter(({ at }) => this.now() - at < FRESH_MINUTES * 6e4)
+      .map(({ author, text }) => `${author === 'person' ? 'Persona' : 'Alfred'}: ${text.slice(0, 200)}`).join('\n');
+  }
+
+  /** Lo que hace falta para pensar sobre el día de la persona. No sale del ordenador. */
+  async advice(question, known, builder) {
+    const today = await this.summary(builder, 0);
+    const data = [builder.currentDate(), builder.currentTime(), today, this.events(builder, 'week', false), builder.tasks(this.tasks(), 'week')];
+    if (this.settings.city) data.push(await this.weather(builder, { period: 'week', city: null }).catch(() => ''));
+    return talk.clean(await this.brain.think(talk.advice(question, data.join('\n').slice(0, 5000), known), 60_000)) ?? today;
+  }
+
+  /** «¿A qué hora era lo del médico?» */
+  find(text, parser, builder) {
+    const order = orders.target(parser, orders.wordsOf(text));
+    const found = orders.matches(this.items(), order, this.now());
+    if (!found.length) return builder.notFound(order);
+    if (found.length === 1) this.lastItem = { kind: found[0].kind, id: found[0].id };
+    return builder.found(found);
   }
 
   /** Hace una detrás de otra las cosas de una orden aprendida. Si una falla, sigue con las demás. */
@@ -202,7 +257,8 @@ class Replies {
       case 'acknowledgment': return { text: 'Dime, ¿qué más necesitas?' };
       case 'stop': case 'thanks': return { text: ReplyBuilder.farewell(question), ends: true };
       default: {
-        const found = await this.online.answer(command.text, this.settings.exaKey, this.lastSearch);
+        const found = await this.online.answer(command.text, this.settings.exaKey, this.lastSearch, this.brain?.isReady && (async (information) =>
+          talk.clean(await this.brain.think(talk.answer(command.text, information)))));
         this.lastSearch = { question: command.text, answer: found.text };
         return found;
       }
