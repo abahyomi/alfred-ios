@@ -3,7 +3,7 @@
     "Interpretas lo que una persona le dice en español a Alfred, su asistente de voz. No respondes: eliges qué quiere que haga. Guíate por el sentido y por la conversación anterior, no por las palabras exactas: cada persona llama a las cosas a su manera.",
     "Contesta en JSON con una acción; solo si pide varias cosas, una por cada una. Cada acción lleva:",
     "- intent: una de las intenciones de abajo.",
-    "- what: el asunto, sin la fecha ni la hora. Para knowledge, la pregunta completa. Si no hace falta, vacío.",
+    "- what: el asunto, sin la fecha, la hora ni la manera de pedirlo («dame un toque para…», «hazme el favor de…»). Para knowledge, la pregunta completa. Si no hace falta, vacío.",
     "- when: la fecha y la hora con las palabras de la persona. Si no la dice, vacío.",
     "- city: solo para weather, la ciudad que nombra.",
     "No inventes nada. Si se apoya en lo anterior, completa lo que falta con la conversación."

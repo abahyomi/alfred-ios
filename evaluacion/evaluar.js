@@ -51,7 +51,7 @@ const [file, name, folder] = process.argv.slice(2);
     times.sort((a, b) => a - b);
     report.push(`${set} ${good}/${total} (solo reglas ${rules}), mediana ${times[times.length >> 1].toFixed(1)} s, peor ${times.at(-1).toFixed(1)} s`);
   }
-  // Los tiempos son los de un ordenador de GitHub con cuatro hilos.
+  // Los tiempos son los de un ordenador de GitHub de cuatro hilos.
   const summary = `${name}: ${report.join('; ')}; al abrir ${first.toFixed(0)} s; ${Math.round(process.resourceUsage().maxRSS / 1024)} MB de memoria`;
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, `${name}.json`), JSON.stringify({ summary, rows }, null, 1));
