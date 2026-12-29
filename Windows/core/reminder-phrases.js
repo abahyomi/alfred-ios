@@ -40,6 +40,9 @@ function errand(words, isDate) {
   return [...rest, ...before];
 }
 
+/** Si lo pide con todas las letras: "recuérdame", y no "tengo que". */
+const asks = (words) => request(simplify(words).map((word) => word.key)) !== null;
+
 /** Dónde está la petición: "recuérdame", "crea un recordatorio", "que no se me olvide". */
 function request(keys) {
   for (let start = 0; start < keys.length; start++) {
@@ -106,4 +109,4 @@ function simplify(words) {
   return split(text);
 }
 
-module.exports = { errand, simplify };
+module.exports = { asks, errand, simplify };

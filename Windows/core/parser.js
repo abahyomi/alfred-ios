@@ -3,7 +3,7 @@
 // si cambia una regla en un lado hay que cambiarla en el otro. Las pruebas son las mismas.
 const { words: split, startsWith, includesPhrase } = require('./text');
 const { startOfDay, addDays, at, daysBetween } = require('./dates');
-const { errand, simplify } = require('./reminder-phrases');
+const { asks, errand, simplify } = require('./reminder-phrases');
 const { mailQuery, asksForChats, asksToWrite } = require('./mail');
 const { parseOrder } = require('./orders');
 const { lessonRequest } = require('./lessons');
@@ -34,6 +34,13 @@ const dayPartHours = [9, 17, 21];
 /** Expresiones sin hora exacta y los minutos que se esperan. */
 const vagueDelays = [['dentro de un ratito', 10], ['dentro de un rato', 30], ['en un ratito', 10], ['en un rato', 30],
   ['en seguida', 10], ['enseguida', 10], ['mas tarde', 120], ['luego', 120]].map(([phrase, minutes]) => [phrase.split(' '), minutes]);
+
+const vocabulary = list(`que cual cuales cuantos cuantas como tengo tenemos hay mi mis me dime leeme ensename dame ver son
+  el la los las lo de del al para por en a y un una algun alguna algo todo todas todos
+  hoy manana pasado semana dia tarde noche esta este proximo ahora favor alfred oye hola
+  tarea tareas recordatorio recordatorios pendiente pendientes evento eventos cita citas reunion reuniones
+  calendario importante importantes agenda resumen planes hacer lista libre estoy
+  clima tiempo hace hara va llover llueve llovera lluvia frio calor sol viento temperatura grados paraguas`);
 
 const number = (key) => (/^\d+$/.test(key ?? '') ? Number(key) : Object.hasOwn(numbers, key) ? numbers[key] : null);
 const weekdayOf = (key) => (Object.hasOwn(weekdays, key) ? weekdays[key] : null);
@@ -181,6 +188,33 @@ class CommandParser {
       || (period !== null && (includesPhrase(keys, ['que', 'hay']) || includesPhrase(keys, ['mi', 'dia'])) && keys.length <= 5);
     if (asksAgenda || asksWhatIHave) return { type: 'summary', period: period ?? 0 };
     return question;
+  }
+
+  /** "¿Quién pintó Las Meninas?": pregunta por el mundo sin ninguna duda. */
+  static isClearQuestion(text) {
+    const keys = keysOf(split(text));
+    const starts = list('quien quienes cual cuales cuando cuanto cuantos cuanta cuantas donde busca buscame');
+    return (starts.has(keys[0]) || startsWith(keys, ['por', 'que']) || startsWith(keys, ['que', 'es']))
+      && !some(new Set(keys), list('me mi mis tengo debo estoy hoy manana'));
+  }
+
+  /** Si las reglas no dejan duda de lo que se pide. Si la dejan, conviene que decida el modelo, si lo hay:
+   * "tengo médico mañana a las once" no pregunta por la agenda. */
+  isCertain(command, text) {
+    const words = split(text);
+    switch (command.type) {
+      case 'question': return CommandParser.isClearQuestion(text);
+      case 'change': return command.isSure || command.isPronoun;
+      case 'createReminder': return !command.title || asks(words);
+      // «Escríbeme un mensaje de cumpleaños» no pregunta por los suyos.
+      case 'chats': return !words.some(({ key }) => /^(escrib|redact|invent)(e|a|i|ir|ar)(me)?$/.test(key));
+      case 'tasks': case 'events': case 'summary': case 'weather': {
+        if (CommandParser.isClearQuestion(text)) return false;
+        const city = new Set(keysOf(split(cityIn(words) ?? '')));
+        return words.every(({ key }) => vocabulary.has(key) || weekdayOf(key) !== null || city.has(key));
+      }
+      default: return true;
+    }
   }
 
   /** Si a la frase le falta el final: acaba en "que" o "para", o pide un recordatorio sin decir de qué. */
