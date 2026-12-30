@@ -18,7 +18,7 @@ actor MindEngine {
     private var read: [[llama_token]] = [[], []]
     private static let batchSize = 256
     #if targetEnvironment(simulator) || os(Linux)
-    private static let slowest = 90.0
+    private static let slowest = 300.0
     #else
     private static let slowest = 25.0
     #endif

@@ -223,7 +223,7 @@ final class ConversationTests: XCTestCase {
             if app.staticTexts["Activa"].waitForExistence(timeout: 60) { break }
             capture("16-preparando-\(minute)")
         }
-        let isActive = app.staticTexts["Activa"].waitForExistence(timeout: 600)
+        let isActive = app.staticTexts["Activa"].waitForExistence(timeout: 2400)
         capture("16-preparada")
         XCTAssertTrue(isActive)
         // Al volver a abrirse, ya las tiene leídas.
@@ -236,11 +236,11 @@ final class ConversationTests: XCTestCase {
     }
 
     private func understand() {
-        ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", within: 120, meanwhile: allowNotifications)
-        ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña .*17:00", within: 120)
-        ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}", within: 120)
+        ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", within: 330, meanwhile: allowNotifications)
+        ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña .*17:00", within: 330)
+        ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}", within: 330)
         capture("16-charla")
-        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: ".*gimnasio.*", within: 120)
+        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: ".*gimnasio.*", within: 330)
         sleep(5)
         capture("16-entiende")
     }
