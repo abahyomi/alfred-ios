@@ -73,6 +73,11 @@ enum OpenQuestions {
             return nil
         }
         #endif
-        return await own(given.isEmpty ? question : "\(given)\n\nPregunta: \(question)", instructions: instructions)
+        guard var text = await own("\(given)\n\nLa persona dice: \(question)", instructions: instructions) else { return nil }
+        // A veces repite la pregunta antes de contestar.
+        if text.hasPrefix(question), text.count > question.count + 20 {
+            text = text.dropFirst(question.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return text
     }
 }
