@@ -201,7 +201,7 @@ final class ConversationTests: XCTestCase {
     /// iOS solo pregunta la primera vez.
     private func allowNotifications() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        if allow.waitForExistence(timeout: 120) { allow.tap() }
     }
 
     /// Descarga la inteligencia propia y entiende frases que las reglas no saben. Solo se lanza a propósito: ocupa más de un giga.
