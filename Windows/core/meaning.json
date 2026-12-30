@@ -25,10 +25,10 @@
     "change": "cambia la fecha o la hora de algo apuntado, lo aplaza o lo adelanta",
     "delete": "quita, anula o desactiva algo apuntado o una alarma, o ya no va",
     "complete": "ya ha hecho una tarea",
-    "advice": "pide consejo sobre su día: si puede hacer algo o le da tiempo antes o después de otra cosa, si es buen día para algo, que se lo organicen",
+    "advice": "pregunta o pide ayuda para decidir algo de su día: si puede hacer algo o le da tiempo antes o después de otra cosa, si es buen día para algo, que se lo organicen",
     "tellsFact": "cuenta un dato suyo para que se recuerde siempre",
     "knowledge": "pregunta algo del mundo: qué es, por qué, cómo se hace, cuánto cuesta, quién ganó, o pide que le hablen de un tema",
-    "chat": "charla, cuenta cómo le ha ido o cómo se siente, emociones, chistes, ideas, cuentas, traducir o escribir un texto",
+    "chat": "charla, cuenta cómo le ha ido el día o cómo se siente aunque antes se hablara de la agenda, emociones, chistes, ideas, cuentas, traducir o escribir un texto",
     "help": "pregunta qué sabe hacer Alfred, para qué sirve o en qué puede ayudar",
     "end": "quiere terminar: que se calle, que descanse o que ya no hace falta",
     "impossible": "pide manejar luces, aparatos u otros programas, llamar por teléfono, comprar o mandar un mensaje"

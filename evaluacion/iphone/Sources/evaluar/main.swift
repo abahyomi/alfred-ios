@@ -63,7 +63,7 @@ for set in ["conversaciones", "nuevas", "frases"] {
     }
     times.sort()
     summary.append("\(set) \(good)/\(cases.count), mediana \(String(format: "%.1f", times[times.count / 2])) s, peor \(String(format: "%.1f", times.last!)) s")
-    if set != "nuevas" { notice(failures.prefix(6).joined(separator: "%0A")) }
+    if set != "nuevas" { notice(failures.prefix(9).joined(separator: "%0A")) }
 }
 for (system, prompt) in [("Eres Alfred, un asistente personal de voz. Sigue la conversación con brevedad, en español.", "La persona dice: Hoy ha sido un día horrible")] {
     start = Date()
