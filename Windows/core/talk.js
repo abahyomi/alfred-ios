@@ -9,6 +9,7 @@ const ask = (instructions, parts, question) => ({
 });
 
 const chat = (text, { context, facts }) => ask('Sigue la conversación con naturalidad, simpatía y brevedad, en dos o tres frases. '
+  + 'Si te cuenta cómo está o cómo le ha ido, créele, ponte en su lugar y dile algo amable. '
   + 'Si te pide un texto, una idea, un cálculo o una traducción, dáselo entero. No digas que has hecho algo en su agenda ni en sus aparatos, '
   + 'porque aquí solo conversas.', [known(facts), spoken(context)], text);
 

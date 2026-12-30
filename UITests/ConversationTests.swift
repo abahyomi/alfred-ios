@@ -240,9 +240,10 @@ final class ConversationTests: XCTestCase {
         ask("Pega un silbido mañana a las cinco para recoger a la niña", expecting: "Te recordaré «Recoger a la niña» mañana a las 17:00", within: 330, meanwhile: allowNotifications)
         ask("¿Voy muy liado mañana?", expecting: "Recoger a la niña .*17:00", within: 330)
         ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}", within: 330)
+        waitForFace("En reposo", within: 330)
         capture("16-charla")
         ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: ".*gimnasio.*", within: 330)
-        sleep(5)
+        waitForFace("En reposo", within: 330)
         capture("16-entiende")
     }
 
@@ -306,10 +307,10 @@ final class ConversationTests: XCTestCase {
         app.launch()
     }
 
-    private func waitForFace(_ mode: String) {
+    private func waitForFace(_ mode: String, within seconds: TimeInterval = 40) {
         let face = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'cara' AND value == %@", mode)).firstMatch
-        let found = face.waitForExistence(timeout: 40)
+        let found = face.waitForExistence(timeout: seconds)
         if !found { capture("fallo") }
         XCTAssertTrue(found, "La cara no llega a «\(mode)»")
     }

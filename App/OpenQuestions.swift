@@ -30,7 +30,8 @@ enum OpenQuestions {
     /// Charlar, dar ideas, escribir un texto, traducir. `talk` es lo que se acaba de hablar.
     static func chat(_ text: String, talk: String, facts: [Lesson]) async -> String? {
         await respond(to: text, with: [notes(facts), talk.isEmpty ? "" : "Lo que acabáis de hablar:\n\(talk)"], instructions: """
-            Sigue la conversación con naturalidad, simpatía y brevedad. Si te pide un texto, una idea, un cálculo o una traducción, dáselo entero. \
+            Sigue la conversación con naturalidad, simpatía y brevedad. Si te cuenta cómo está o cómo le ha ido, créele, ponte en su lugar \
+            y dile algo amable. Si te pide un texto, una idea, un cálculo o una traducción, dáselo entero. \
             No digas que has hecho algo en su agenda ni en sus aparatos, porque aquí solo conversas.
             """)
     }

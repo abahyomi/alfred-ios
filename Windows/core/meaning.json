@@ -28,7 +28,7 @@
     "advice": "pide consejo sobre su día: si puede hacer algo o le da tiempo antes o después de otra cosa, si es buen día para algo, que se lo organicen",
     "tellsFact": "cuenta un dato suyo para que se recuerde siempre",
     "knowledge": "pregunta algo del mundo: qué es, por qué, cómo se hace, cuánto cuesta, quién ganó, o pide que le hablen de un tema",
-    "chat": "charla, emociones, chistes, ideas, cuentas, traducir o escribir un texto",
+    "chat": "charla, cuenta cómo le ha ido o cómo se siente, emociones, chistes, ideas, cuentas, traducir o escribir un texto",
     "help": "pregunta qué sabe hacer Alfred, para qué sirve o en qué puede ayudar",
     "end": "quiere terminar: que se calle, que descanse o que ya no hace falta",
     "impossible": "pide manejar luces, aparatos u otros programas, llamar por teléfono, comprar o mandar un mensaje"
@@ -58,6 +58,7 @@
     {"said":"mi hermana vive en Arucas","actions":[{"intent":"tellsFact","what":"mi hermana vive en Arucas"}]},
     {"said":"dime la hora y si hace frío en Teror","actions":[{"intent":"time"},{"intent":"weather","city":"Teror"}]},
     {"said":"estoy cansado","actions":[{"intent":"chat"}]},
+    {"said":"vaya semana más mala he tenido","actions":[{"intent":"chat"}]},
     {"said":"con esto ya tengo bastante","actions":[{"intent":"end"}]}
   ]
 }
