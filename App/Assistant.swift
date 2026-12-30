@@ -593,8 +593,12 @@ final class Assistant {
                     let useful = sentences.filter { if case .question = CommandParser().parse($0) { false } else { true } }
                     if useful.count > 1 { return await run(useful.map { .ask($0) }) }
                     if let only = useful.first {
+                        let asked = question
                         question = only
                         command = CommandParser().parse(only)
+                        // «He dormido fatal» no da por hecha ninguna tarea: si no hay ninguna que se parezca, es charla.
+                        if case .edit(let query, .complete) = command, !(await planner.knows(query)),
+                           let text = await OpenQuestions.chat(asked, talk: recentMessages, facts: lessons) { return Reply(text: text) }
                     }
                 case .advice: return Reply(text: await advice(question))
                 case .find(let what): return Reply(text: try await planner.find(what))
@@ -742,6 +746,13 @@ final class Assistant {
     /// Lo que hace falta para pensar sobre el día de la persona. No sale del dispositivo.
     private func advice(_ question: String) async -> String {
         let builder = ReplyBuilder()
+        if !Interpreter.hasApple {
+            // El modelo propio entiende bien, pero al dar consejos se inventa citas: se dice lo que hay ese día, sin interpretarlo.
+            // «Tiempo» se quita para que «¿me da tiempo?» no parezca el clima.
+            let day = CommandParser().parse("mi agenda resumen \(question.replacingOccurrences(of: "tiempo", with: "", options: .caseInsensitive))")
+            if case .summary(let period) = day { return await summary(period, builder: builder) }
+            return await summary(.today, builder: builder)
+        }
         var data = [builder.currentDate(), builder.currentTime(), await summary(.today, builder: builder)]
         if let events = try? await agenda.events(in: .week) { data.append(builder.events(events, period: .week, importantOnly: false)) }
         if let tasks = try? await agenda.tasks() { data.append(builder.tasks(tasks, period: .week)) }

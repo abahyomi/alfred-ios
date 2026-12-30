@@ -59,6 +59,10 @@
     {"said":"dime la hora y si hace frío en Teror","actions":[{"intent":"time"},{"intent":"weather","city":"Teror"}]},
     {"said":"estoy cansado","actions":[{"intent":"chat"}]},
     {"said":"vaya semana más mala he tenido","actions":[{"intent":"chat"}]},
+    {"said":"me ha salido bien el examen","actions":[{"intent":"chat"}]},
+    {"said":"hoy he pasado mucho frío","actions":[{"intent":"chat"}]},
+    {"said":"estoy hecho polvo","actions":[{"intent":"chat"}]},
+    {"said":"reorganízame la mañana","actions":[{"intent":"advice","when":"la mañana"}]},
     {"said":"con esto ya tengo bastante","actions":[{"intent":"end"}]}
   ]
 }

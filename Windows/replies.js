@@ -155,6 +155,7 @@ class Replies {
     // Las reglas son inmediatas, pero solo valen si no hay duda. Si la hay, decide el modelo por el sentido y lo hablado.
     if (this.brain?.isReady && !parser.isCertain(command, question)) {
       const known = { context: this.recentTalk, facts: talk.notes(this.teacher.known) };
+      const asked = question;
       const actions = await this.brain.think(request(question, known));
       const meant = actions && meaning(actions, question, { ...known, search: this.lastSearch });
       switch (meant?.type) {
@@ -162,6 +163,8 @@ class Replies {
           const useful = meant.sentences.filter((each) => parser.parse(each).type !== 'question');
           if (useful.length > 1) return this.run(useful.map((each) => ['ask', each]), parser, builder);
           if (useful.length) command = parser.parse(question = useful[0]);
+          // «He dormido fatal» no da por hecha ninguna tarea: si no hay ninguna que se parezca, es charla.
+          if (command.action === 'complete' && command.title && !orders.matches(this.items(), command, this.now()).length) return { text: await this.chat(question = asked, known) ?? builder.notFound(command) };
           if (command.type === 'change') return { text: this.change(command, parser, builder) ?? builder.notFound(command) };
           break;
         }
@@ -173,7 +176,7 @@ class Replies {
         }
         case 'advice': return { text: await this.advice(question, known, builder) };
         case 'chat': {
-          const text = talk.clean(await this.brain.think(talk.chat(question, known)));
+          const text = await this.chat(question, known);
           if (text) return { text };
           break;
         }
@@ -195,8 +198,15 @@ class Replies {
       .map(({ author, text }) => `${author === 'person' ? 'Persona' : 'Alfred'}: ${text.slice(0, 200)}`).join('\n');
   }
 
+  async chat(question, known) { return talk.clean(await this.brain.think(talk.chat(question, known))); }
+
   /** Lo que hace falta para pensar sobre el día de la persona. No sale del ordenador. */
   async advice(question, known, builder) {
+    if (this.brain.isSmall) {
+      // Lo que tiene ese día, sin interpretarlo. «Tiempo» se quita para que «¿me da tiempo?» no parezca el clima.
+      const day = new CommandParser(this.now()).parse(`mi agenda resumen ${question.replace(/tiempo/gi, '')}`);
+      return this.summary(builder, day.type === 'summary' ? day.period : 0);
+    }
     const today = await this.summary(builder, 0);
     const data = [builder.currentDate(), builder.currentTime(), today, this.events(builder, 'week', false), builder.tasks(this.tasks(), 'week')];
     if (this.settings.city) data.push(await this.weather(builder, { period: 'week', city: null }).catch(() => ''));

@@ -82,7 +82,7 @@ public struct MeaningAction: Codable, Equatable, Sendable {
         guard let first = actions.first else { return .question(text) }
         switch first.intent {
         case "find": return first.what.isEmpty ? .question(text) : .find(first.what)
-        case "tellsFact": return !first.what.isEmpty && words(first.what).allSatisfy(said.contains) ? .fact(first.what) : .chat
+        case "tellsFact": return said.isDisjoint(with: passing) && !first.what.isEmpty && words(first.what).allSatisfy(said.contains) ? .fact(first.what) : .chat
         case "chat": return .chat
         case "impossible": return .unable
         case "knowledge":
@@ -94,6 +94,9 @@ public struct MeaningAction: Codable, Equatable, Sendable {
         default: return .chat
         }
     }
+
+    // Lo que se dice de hoy o de esta semana no es un dato para siempre.
+    private static let passing: Set = ["hoy", "ayer", "anoche", "ahora", "semana", "mes"]
 
     private static let fillers = Set("no ya al final a es que pues mejor tampoco entonces lo de vaya uf oye va voy eso esa ese quita borra anula cancela cambia".split(separator: " ").map(String.init))
     /// Cuando el modelo sabe qué hacer pero no con qué, el asunto está en la frase: de «al final no ceno con Ana» queda «ceno con Ana».

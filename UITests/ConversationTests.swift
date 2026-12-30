@@ -242,7 +242,7 @@ final class ConversationTests: XCTestCase {
         ask("Hoy ha sido un día horrible", expecting: "[^?]{20,}", within: 330)
         waitForFace("En reposo", within: 330)
         capture("16-charla")
-        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: ".*gimnasio.*", within: 330)
+        ask("¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?", expecting: "[^¿]*Recoger a la niña.*", within: 330)
         waitForFace("En reposo", within: 330)
         capture("16-entiende")
     }

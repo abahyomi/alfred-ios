@@ -105,3 +105,21 @@ test('descarga el modelo, sigue si se corta y lo comprueba', async () => {
   equal(new Brain({ folder, model, launch: () => child }).state, 'opening');
   equal(new Brain({ folder, model: null }).state, 'unfit');
 });
+
+test('lo que se cuenta del día no se aprende ni da nada por hecho', () => {
+  equal(meaning([action('tellsFact', 'Hoy ha sido un día horrible')], 'Hoy ha sido un día horrible').type, 'chat');
+  equal(meaning([action('tellsFact', 'mi hermana vive en Arucas')], 'mi hermana vive en Arucas').type, 'fact');
+});
+
+test('con el modelo pequeño, los consejos son la agenda tal cual y lo no encontrado es charla', async (t) => {
+  const { replies, asked } = setUp(t, ({ schema, prompt }) => {
+    if (!schema) return 'Vaya, lo siento.';
+    return [/dormido/.test(prompt.split('Frase:')[1]) ? action('complete', 'dormir fatal') : action('advice', '')];
+  });
+  replies.brain.isSmall = true;
+  await replies.reply('Recuérdame recoger a la niña mañana a las cinco');
+  const { text } = await replies.reply('¿Me da tiempo a ir al gimnasio mañana antes de lo de la niña?');
+  match(text, /Recoger a la niña/);
+  ok(asked.every((each) => each.schema));
+  equal((await replies.reply('He dormido fatal')).text, 'Vaya, lo siento.');
+});

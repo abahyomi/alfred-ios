@@ -84,6 +84,12 @@ final class Planner {
         return ReplyBuilder().found(found)
     }
 
+    /// Hay algo apuntado que se parece a eso.
+    func knows(_ query: ItemQuery) async -> Bool {
+        guard !query.text.isEmpty, let all = try? await items(of: nil) else { return true }
+        return !CommandParser().matches(query, in: all).isEmpty
+    }
+
     // MARK: - Cambiar y borrar
 
     /// Devuelve nil si la frase no hablaba de nada apuntado: «cambia dólares a euros».

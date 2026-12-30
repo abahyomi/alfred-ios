@@ -34,6 +34,9 @@ const fillers = new Set('no ya al final a es que pues mejor tampoco entonces lo 
 /** Cuando el modelo sabe qué hacer pero no con qué, el asunto está en la frase: de «al final no ceno con Ana» queda «ceno con Ana». */
 const subject = (phrase) => phrase.split(/\s+/).filter((word) => !fillers.has(normalize(word).replace(/[^\p{L}\p{N}]/gu, ''))).join(' ');
 
+// Lo que se dice de hoy o de esta semana no es un dato para siempre.
+const passing = ['hoy', 'ayer', 'anoche', 'ahora', 'semana', 'mes'];
+
 /** Una acción elegida por el modelo, dicha con una frase que CommandParser entiende. Null si no es algo que hacer. */
 function sentence({ intent, what, when, city }) {
   const said = {
@@ -65,7 +68,7 @@ function meaning(actions, phrase, { context = '', search = null } = {}) {
   if (actions.some(({ intent }) => intent === 'advice')) return { type: 'advice' };
   switch (first?.intent) {
     case 'find': return first.what ? { type: 'find', text: first.what } : { type: 'question', text: phrase };
-    case 'tellsFact': return first.what && wordsIn(first.what).every((word) => said.has(word)) ? { type: 'fact', text: first.what } : { type: 'chat' };
+    case 'tellsFact': return !passing.some((word) => said.has(word)) && first.what && wordsIn(first.what).every((word) => said.has(word)) ? { type: 'fact', text: first.what } : { type: 'chat' };
     case 'chat': return { type: 'chat' };
     case 'impossible': return { type: 'unable' };
     case 'knowledge': {

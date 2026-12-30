@@ -9,7 +9,7 @@ const HUB = 'https://huggingface.co/unsloth';
 const MODELS = [
   { file: 'gemma-4-E2B-it-Q4_K_M.gguf', memory: 12, size: 3106738272, sha: '740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8',
     url: `${HUB}/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf` },
-  { file: 'Qwen3-1.7B-Q4_K_M.gguf', memory: 8, size: 1107409472, sha: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
+  { file: 'Qwen3-1.7B-Q4_K_M.gguf', memory: 8, isSmall: true, size: 1107409472, sha: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
     url: `${HUB}/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf` },
 ];
 
@@ -25,6 +25,9 @@ class Brain {
   problem = null;
   waiting = new Map();
   failures = 0;
+
+  /** El modelo pequeño entiende bien, pero al dar consejos se inventa citas. */
+  get isSmall() { return Boolean(this.model?.isSmall); }
 
   /** launch(file) abre el proceso de mind.js; fetch descarga. */
   constructor({ folder, model, launch, fetch, onChange = () => {} }) {
