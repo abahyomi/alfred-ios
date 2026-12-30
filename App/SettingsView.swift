@@ -75,7 +75,7 @@ struct SettingsView: View {
             case .checking:
                 ProgressView("Comprobando la descarga…")
             case .ready:
-                LabeledContent("Estado", value: "Activa")
+                LabeledContent("Estado", value: mind.isPreparing ? "Preparándose…" : mind.isStuck ? "Sin memoria libre" : "Activa")
                 Button("Quitarla", role: .destructive) { mind.remove() }
             }
         } header: {
@@ -84,6 +84,7 @@ struct SettingsView: View {
             switch mind.state {
             case .failed(let problem): Text(problem)
             case .downloading: Text("Necesita wifi. Sigue aunque bloquees el teléfono o uses otra app.")
+            case .ready where mind.isStuck: Text("Ahora mismo no cabe en la memoria, así que Alfred te entiende con sus propias reglas. Cierra otras apps y vuelve a abrir Alfred.")
             default: Text("Con ella, Alfred te entiende por el sentido de lo que dices, charla y te aconseja con tu agenda. Es gratis y no saca nada del dispositivo. Con la pantalla bloqueada u otra app delante, te entiende con sus propias reglas. Es Qwen3, de Alibaba (licencia Apache 2.0).")
             }
         }

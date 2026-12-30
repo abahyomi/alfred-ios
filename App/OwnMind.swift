@@ -27,7 +27,10 @@ final class OwnMind: NSObject {
 
     /// En la pantalla: en segundo plano iOS no deja usar la tarjeta gráfica y cierra las apps que ocupan mucha memoria.
     private var isOnScreen = false
-    @ObservationIgnored private var isPreparing = false
+    /// Leyendo las instrucciones: la primera vez tarda más.
+    private(set) var isPreparing = false
+    /// No se ha podido abrir, casi siempre por falta de memoria libre.
+    private(set) var isStuck = false
     private static let longestWait = 12.0
     @ObservationIgnored private let engine = MindEngine()
     /// Sigue descargando con Alfred cerrado o el teléfono bloqueado.
@@ -120,10 +123,10 @@ final class OwnMind: NSObject {
 
     /// Abre el modelo y lee las instrucciones por adelantado, que es lo que más tarda.
     func prepare() {
-        guard state == .ready, isOnScreen, let request = Self.understanding("hola", context: "", facts: "") else { return }
+        guard state == .ready, isOnScreen, !isPreparing, let request = Self.understanding("hola", context: "", facts: "") else { return }
         isPreparing = true
         Task {
-            await engine.prepare(Self.file, fixed: request.fixed)
+            isStuck = !(await engine.prepare(Self.file, fixed: request.fixed))
             isPreparing = false
         }
     }

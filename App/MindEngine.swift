@@ -65,8 +65,11 @@ actor MindEngine {
         read = [[], []]
     }
 
-    func prepare(_ file: URL, fixed: String) {
-        guard open(file), read[0].isEmpty, let context else { return }
+    /// Devuelve false si no ha podido abrirse.
+    @discardableResult
+    func prepare(_ file: URL, fixed: String) -> Bool {
+        guard open(file), let context else { return false }
+        guard read[0].isEmpty else { return true }
         let wanted = tokens(fixed)
         let saved = file.deletingLastPathComponent().appending(path: "leido").path
         var found = [llama_token](repeating: 0, count: wanted.count)
@@ -75,14 +78,18 @@ actor MindEngine {
         if FileManager.default.fileExists(atPath: saved),
            llama_state_seq_load_file(context, saved, 0, &found, found.count, &count) > 0, Array(found.prefix(count)) == wanted {
             read[0] = wanted
-            return
+            return true
         }
         forget(0)
-        guard advance(0, to: wanted, until: .distantFuture) else { return forget(0) }
+        guard advance(0, to: wanted, until: .distantFuture) else {
+            forget(0)
+            return false
+        }
         // Con otro nombre hasta que esté entero, por si iOS cierra Alfred a medias.
-        guard llama_state_seq_save_file(context, saved + "-nuevo", 0, wanted, wanted.count) > 0 else { return }
+        guard llama_state_seq_save_file(context, saved + "-nuevo", 0, wanted, wanted.count) > 0 else { return true }
         try? FileManager.default.removeItem(atPath: saved)
         try? FileManager.default.moveItem(atPath: saved + "-nuevo", toPath: saved)
+        return true
     }
 
     func respond(to request: MindRequest, with file: URL) -> String? {
