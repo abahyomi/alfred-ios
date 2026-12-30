@@ -4,7 +4,7 @@ name: Evaluar modelos
 on:
   push:
     branches: ["claude/**"]
-    paths: ["evaluacion/**"]
+    paths: ["evaluacion/**", "App/MindEngine.swift"]
 
 permissions:
   contents: write
@@ -42,6 +42,27 @@ jobs:
         with:
           name: ${{ matrix.modelo }}
           path: resultados
+
+  # El mismo modelo con el código Swift que lleva el iPhone.
+  iphone:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compilar
+        run: |
+          apt-get update -q && apt-get install -qy cmake curl > /dev/null
+          version=$(sed -n 's/^version=//p' preparar-llama.sh)
+          git clone -q --depth 1 --branch "$version" https://github.com/ggml-org/llama.cpp /llama
+          cmake -S /llama -B /lb -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF > /dev/null
+          cmake --build /lb -j4 --target llama > /dev/null
+          cd evaluacion/iphone
+          swift build -c release --scratch-path /ei -Xcc -I/llama/include -Xcc -I/llama/ggml/include -Xlinker -L/lb/bin 2>&1 | grep -E 'error|Compl' | sed 's/^.*error/::error::&/'
+      - name: Medir
+        run: |
+          curl -fsSL --retry 3 -o /modelo.gguf "$(grep -o 'https://huggingface.co[^"]*' App/OwnMind.swift)"
+          LD_LIBRARY_PATH=/lb/bin /ei/release/evaluar /modelo.gguf evaluacion Windows/core/meaning.json
 
   publicar:
     needs: modelo
