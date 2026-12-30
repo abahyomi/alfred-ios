@@ -75,7 +75,7 @@ struct SettingsView: View {
             case .checking:
                 ProgressView("Comprobando la descarga…")
             case .ready:
-                LabeledContent("Estado", value: mind.isPreparing ? "Preparándose…" : mind.isStuck ? "Sin memoria libre" : "Activa")
+                LabeledContent("Estado", value: mind.isPreparing ? "Preparándose, \(mind.preparation) %" : mind.isStuck ? "Sin memoria libre" : "Activa")
                 Button("Quitarla", role: .destructive) { mind.remove() }
             }
         } header: {

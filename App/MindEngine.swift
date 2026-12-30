@@ -16,7 +16,7 @@ actor MindEngine {
     private var context: OpaquePointer?
     /// Lo que ya ha leído para entender (0) y para conversar (1), que no hay que volver a leer.
     private var read: [[llama_token]] = [[], []]
-    private static let batchSize = 512
+    private static let batchSize = 256
     #if targetEnvironment(simulator) || os(Linux)
     private static let slowest = 90.0
     #else
@@ -42,7 +42,16 @@ actor MindEngine {
         #else
         modelSettings.n_gpu_layers = -1
         #endif
+        #if targetEnvironment(simulator)
+        // La tarjeta gráfica del simulador no sirve para esto: lista de dispositivos vacía.
+        var devices: [ggml_backend_dev_t?] = [nil]
+        model = devices.withUnsafeMutableBufferPointer { list in
+            modelSettings.devices = list.baseAddress
+            return llama_model_load_from_file(file.path, modelSettings)
+        }
+        #else
         model = llama_model_load_from_file(file.path, modelSettings)
+        #endif
         guard let model else { return false }
         settings.n_ctx = 6144
         settings.n_batch = UInt32(Self.batchSize)
@@ -67,7 +76,7 @@ actor MindEngine {
 
     /// Devuelve false si no ha podido abrirse.
     @discardableResult
-    func prepare(_ file: URL, fixed: String) -> Bool {
+    func prepare(_ file: URL, fixed: String, onProgress: (Int) -> Void = { _ in }) -> Bool {
         guard open(file), let context else { return false }
         guard read[0].isEmpty else { return true }
         let wanted = tokens(fixed)
@@ -81,7 +90,7 @@ actor MindEngine {
             return true
         }
         forget(0)
-        guard advance(0, to: wanted, until: .distantFuture) else {
+        guard advance(0, to: wanted, until: .distantFuture, onProgress: onProgress) else {
             forget(0)
             return false
         }
@@ -157,7 +166,7 @@ actor MindEngine {
     }
 
     /// Lee lo que falte hasta llegar a esos trozos, aprovechando lo que ya estuviera leído.
-    private func advance(_ sequence: Int, to wanted: [llama_token], until limit: Date) -> Bool {
+    private func advance(_ sequence: Int, to wanted: [llama_token], until limit: Date, onProgress: (Int) -> Void = { _ in }) -> Bool {
         guard let context, !wanted.isEmpty else { return false }
         var common = zip(read[sequence], wanted).prefix { $0 == $1 }.count
         // El último se lee siempre: de él sale la respuesta.
@@ -170,6 +179,7 @@ actor MindEngine {
             let next = Array(wanted[start..<min(start + Self.batchSize, wanted.count)])
             guard decode(next, at: start, sequence) else { return false }
             read[sequence] += next
+            onProgress(read[sequence].count * 100 / wanted.count)
         }
         return true
     }

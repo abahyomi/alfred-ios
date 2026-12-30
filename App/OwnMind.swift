@@ -29,6 +29,7 @@ final class OwnMind: NSObject {
     private var isOnScreen = false
     /// Leyendo las instrucciones: la primera vez tarda más.
     private(set) var isPreparing = false
+    private(set) var preparation = 0
     /// No se ha podido abrir, casi siempre por falta de memoria libre.
     private(set) var isStuck = false
     private static let longestWait = 12.0
@@ -125,8 +126,11 @@ final class OwnMind: NSObject {
     func prepare() {
         guard state == .ready, isOnScreen, !isPreparing, let request = Self.understanding("hola", context: "", facts: "") else { return }
         isPreparing = true
+        preparation = 0
         Task {
-            isStuck = !(await engine.prepare(Self.file, fixed: request.fixed))
+            isStuck = !(await engine.prepare(Self.file, fixed: request.fixed) { done in
+                Task { @MainActor in self.preparation = done }
+            })
             isPreparing = false
         }
     }

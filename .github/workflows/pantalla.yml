@@ -83,4 +83,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
+          # El vídeo de una prueba larga no cabe en GitHub.
+          find capturas -size +90M -delete
           ./publicar.sh capturas capturas-${{ matrix.dispositivo }}

@@ -219,7 +219,11 @@ final class ConversationTests: XCTestCase {
         capture("16-inteligencia")
         XCTAssertTrue(isReady)
         // Sin tarjeta gráfica tarda minutos en leer las instrucciones.
-        let isActive = app.staticTexts["Activa"].waitForExistence(timeout: 1500)
+        for minute in 1...3 {
+            if app.staticTexts["Activa"].waitForExistence(timeout: 60) { break }
+            capture("16-preparando-\(minute)")
+        }
+        let isActive = app.staticTexts["Activa"].waitForExistence(timeout: 600)
         capture("16-preparada")
         XCTAssertTrue(isActive)
         // Al volver a abrirse, ya las tiene leídas.
