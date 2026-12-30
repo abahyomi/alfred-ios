@@ -35,7 +35,7 @@ actor MindEngine {
         var settings = llama_context_default_params()
         #if targetEnvironment(simulator) || os(Linux)
         modelSettings.n_gpu_layers = 0
-        settings.n_threads = Int32(ProcessInfo.processInfo.activeProcessorCount)
+        settings.n_threads = Int32(max(1, ProcessInfo.processInfo.activeProcessorCount - 1))
         settings.n_threads_batch = settings.n_threads
         settings.offload_kqv = false
         settings.op_offload = false

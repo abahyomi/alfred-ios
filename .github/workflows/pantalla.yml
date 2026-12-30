@@ -41,14 +41,14 @@ jobs:
         id: llama
         with:
           path: Llama
-          key: llama-${{ hashFiles('preparar-llama.sh') }}
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
       - run: ./preparar-llama.sh
       # Se guarda ya, aunque luego falle algo: tarda mucho en compilarse.
       - uses: actions/cache/save@v6
         if: steps.llama.outputs.cache-hit != 'true'
         with:
           path: Llama
-          key: llama-${{ hashFiles('preparar-llama.sh') }}
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Preparar el simulador
