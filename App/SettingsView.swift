@@ -85,7 +85,7 @@ struct SettingsView: View {
             case .failed(let problem): Text(problem)
             case .downloading: Text("Necesita wifi. Sigue aunque bloquees el teléfono o uses otra app.")
             case .ready where mind.isStuck: Text("Ahora mismo no cabe en la memoria, así que Alfred te entiende con sus propias reglas. Cierra otras apps y vuelve a abrir Alfred.")
-            default: Text("Con ella, Alfred te entiende por el sentido de lo que dices, charla y te aconseja con tu agenda. Es gratis y no saca nada del dispositivo. Con la pantalla bloqueada u otra app delante, te entiende con sus propias reglas. Es Qwen3, de Alibaba (licencia Apache 2.0).")
+            default: Text("Con ella, Alfred te entiende por el sentido de lo que dices, charla y te dice lo que tienes ese día si le pides consejo. Es gratis y no saca nada del dispositivo. Con la pantalla bloqueada u otra app delante, te entiende con sus propias reglas. Es Qwen3, de Alibaba (licencia Apache 2.0).")
             }
         }
     }

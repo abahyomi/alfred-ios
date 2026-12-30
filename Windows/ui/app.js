@@ -34,7 +34,7 @@ function paintMessages() {
 }
 
 const BRAIN = {
-  none: ['Alfred puede entenderte por el sentido de lo que dices, charlar y aconsejarte con tu agenda. Es gratis y no saca nada de este ordenador.', 'download', 'Descargar'],
+  none: ['Alfred puede entenderte por el sentido de lo que dices, charlar y ayudarte con tu agenda. Es gratis y no saca nada de este ordenador.', 'download', 'Descargar'],
   unfit: ['Este ordenador no tiene memoria suficiente para la inteligencia propia. Alfred te entiende con sus propias reglas.'],
   downloading: ['Descargando. Puedes seguir usando Alfred.', 'cancel', 'Parar la descarga'],
   opening: ['Abriéndola. Tarda alrededor de un minuto cada vez que se abre Alfred.', 'remove', 'Quitarla'],

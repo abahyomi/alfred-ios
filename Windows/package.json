@@ -1,7 +1,7 @@
 {
   "name": "alfred",
   "productName": "Alfred",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Alfred, asistente de voz",
   "author": "Alfred",
   "private": true,
