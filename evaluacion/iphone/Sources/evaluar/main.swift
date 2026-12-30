@@ -1,7 +1,7 @@
 import AlfredCore
 import Foundation
 
-// Equivale a evaluar.js, con las reglas y el motor del iPhone.
+// Equivale a evaluar.js, pero con las reglas y el motor del iPhone.
 struct Case: Decodable {
     let kind: String
     let said: String

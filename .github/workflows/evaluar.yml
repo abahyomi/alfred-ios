@@ -2,6 +2,7 @@ name: Evaluar modelos
 
 # Compara modelos pequeños y gratuitos para los dispositivos que no tienen la inteligencia de Apple.
 on:
+  workflow_dispatch:
   push:
     branches: ["claude/**"]
     paths: ["evaluacion/**", "App/MindEngine.swift"]
