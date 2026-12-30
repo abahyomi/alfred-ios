@@ -219,18 +219,19 @@ final class ConversationTests: XCTestCase {
         capture("16-inteligencia")
         XCTAssertTrue(isReady)
         // Sin tarjeta gráfica tarda minutos en leer las instrucciones.
+        let active = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Activa'")).firstMatch
         for minute in 1...3 {
-            if app.staticTexts["Activa"].waitForExistence(timeout: 60) { break }
+            if active.waitForExistence(timeout: 60) { break }
             capture("16-preparando-\(minute)")
         }
-        let isActive = app.staticTexts["Activa"].waitForExistence(timeout: 2400)
+        let isActive = active.waitForExistence(timeout: 900)
         capture("16-preparada")
         XCTAssertTrue(isActive)
         // Al volver a abrirse, ya las tiene leídas.
         app.terminate()
         launch(hearing: "")
         app.buttons["Ajustes"].tap()
-        XCTAssertTrue(app.staticTexts["Activa"].waitForExistence(timeout: 60), "Ha vuelto a leer las instrucciones")
+        XCTAssertTrue(active.waitForExistence(timeout: 60), "Ha vuelto a leer las instrucciones")
         app.buttons["Listo"].tap()
         understand()
     }
