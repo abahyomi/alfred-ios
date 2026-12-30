@@ -37,6 +37,8 @@ const subject = (phrase) => phrase.split(/\s+/).filter((word) => !fillers.has(no
 // Lo que se dice de hoy o de esta semana no es un dato para siempre.
 const passing = ['hoy', 'ayer', 'anoche', 'ahora', 'semana', 'mes'];
 
+const waking = /^(alarma|despert|despiert|levant|levánt|madrug)/;
+
 /** Una acción elegida por el modelo, dicha con una frase que CommandParser entiende. Null si no es algo que hacer. */
 function sentence({ intent, what, when, city }) {
   const said = {
@@ -57,6 +59,9 @@ function meaning(actions, phrase, { context = '', search = null } = {}) {
   // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
   const heard = new Set([...said, ...wordsIn(context)]);
   actions = actions.map((each) => (['change', 'delete', 'complete'].includes(each.intent) && !(each.what && isMostly(each.what, heard)) ? { ...each, what: subject(phrase) } : each));
+  // Una alarma no dice para qué es: si hay algo que hacer, es un recordatorio y así no se pierde el asunto.
+  const isWaking = [...said].some((word) => waking.test(word));
+  actions = actions.map((each) => (each.intent === 'alarm' && !isWaking && each.what && isMostly(each.what, said) ? { ...each, intent: 'reminder' } : each));
   const planned = actions.filter(({ intent, what, when }) => {
     if (['change', 'delete', 'complete'].includes(intent)) return what && isMostly(when, heard);
     if (['reminder', 'newEvent'].includes(intent)) return isMostly(what, heard);

@@ -123,3 +123,9 @@ test('con el modelo pequeño, los consejos son la agenda tal cual y lo no encont
   ok(asked.every((each) => each.schema));
   equal((await replies.reply('He dormido fatal')).text, 'Vaya, lo siento.');
 });
+
+test('una alarma con algo que hacer es un recordatorio', () => {
+  const silbido = 'Pega un silbido mañana a las cinco para recoger a la niña';
+  equal(meaning([action('alarm', 'recoger a la niña', 'mañana a las cinco')], silbido).sentences[0], 'recuérdame recoger a la niña mañana a las cinco');
+  equal(meaning([action('alarm', 'madrugar', 'a las seis')], 'Tengo que madrugar, a las seis').sentences[0], 'pon una alarma a las seis');
+});

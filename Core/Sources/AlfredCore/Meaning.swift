@@ -53,8 +53,11 @@ public struct MeaningAction: Codable, Equatable, Sendable {
         let isDenied = !said.isDisjoint(with: ["no", "tampoco"])
         // El modelo no puede inventarse de qué se habla: lo tiene que haber dicho alguien.
         let heard = said.union(words(context))
+        let isWaking = said.contains { word in ["alarma", "despert", "despiert", "levant", "levánt", "madrug"].contains { word.hasPrefix($0) } }
         let actions = actions.map { action in
             var action = action
+            // Una alarma no dice para qué es: si hay algo que hacer, es un recordatorio y así no se pierde el asunto.
+            if action.intent == "alarm", !isWaking, !action.what.isEmpty, isMostly(action.what, in: said) { action.intent = "reminder" }
             guard ["change", "delete", "complete"].contains(action.intent) else { return action }
             if action.intent == "change", action.when.isEmpty, isDenied { action.intent = "delete" }
             if action.what.isEmpty || !isMostly(action.what, in: heard) { action.what = subject(of: text) }

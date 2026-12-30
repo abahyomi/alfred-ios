@@ -17,6 +17,8 @@ final class MeaningTests: XCTestCase {
     }
 
     func testModelCannotInvent() {
+        let whistle = commands("Pega un silbido mañana a las cinco para recoger a la niña", MeaningAction(intent: "alarm", what: "recoger a la niña", when: "mañana a las cinco"))
+        if case .createReminder(let title, _, true) = whistle.first { XCTAssertEqual(title, "Recoger a la niña") } else { XCTFail("\(whistle)") }
         func meaning(_ text: String, _ action: MeaningAction) -> Meaning { MeaningAction.meaning(of: [action], text: text, context: "") }
         XCTAssertEqual(meaning("quita eso", .init(intent: "delete", what: "dentista")), .chat)
         XCTAssertEqual(meaning("llamar a Luis", .init(intent: "reminder", what: "llamar a Luis", when: "mañana a las tres")), .requests(["recuérdame llamar a Luis"]))
