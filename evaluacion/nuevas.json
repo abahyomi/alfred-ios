@@ -1,0 +1,22 @@
+{
+ "events": ["¿Con quién ceno el sábado?", "¿Qué tengo en el calendario pasado mañana?", "¿Me toca ver a alguien esta semana?"],
+ "tasks": ["¿Qué me queda en la lista?", "¿Hay algo que se me esté olvidando?", "¿Qué gestiones tengo que hacer?"],
+ "summary": ["Cuéntame mi jornada", "¿Voy muy liado mañana?", "¿Estoy ocupado el jueves?", "Hazme un repaso del día"],
+ "weather": ["¿Me pongo manga corta?", "¿Tiendo la ropa o va a llover?", "¿Va a refrescar esta noche?", "¿Cómo está la calle?", "¿Hará bochorno mañana en Sevilla?"],
+ "mail": ["¿Hay algo nuevo en la bandeja?", "¿Me ha contestado alguien al email?", "Échale un ojo al Gmail"],
+ "chats": ["¿Quién me ha hablado?", "Léeme lo que me han puesto por el WhatsApp", "¿Tengo algún mensajito?"],
+ "alarms": ["¿A qué hora me despierto mañana?", "¿Me has puesto el despertador?"],
+ "createAlarm": ["Mañana tengo que madrugar, levántame a las seis", "Que suene el despertador a las ocho menos cuarto", "Sácame de la cama a las nueve"],
+ "createReminder": ["Que no se me vaya la olla con lo del banco el martes", "Me hace falta comprar pilas", "Pega un silbido a las cinco para recoger a la niña", "Tengo pendiente llamar al fontanero mañana", "Ayúdame a acordarme de pagar la luz el día tres", "Mañana sin falta hay que pasar la ITV"],
+ "createEvent": ["El sábado como con mis suegros a las dos", "Tengo cita en el banco el jueves a las doce", "Voy al cine con Marta el viernes a las ocho", "Mañana a las nueve me reúno con el jefe"],
+ "change": ["Lo del jefe se pasa a las once", "Ya no quedo con Marta", "Olvídate de lo del banco", "Lo de pagar la luz ya está", "Pásame la cena al domingo", "Que mañana no suene el despertador"],
+ "time": ["¿Qué hora llevas?", "¿Es muy tarde ya?", "Mírame la hora"],
+ "date": ["¿Hoy qué es, martes?", "¿Qué día del mes es?"],
+ "help": ["¿Qué más puedes hacer por mí?", "¿Cómo funcionas?"],
+ "stop": ["Venga, hasta luego", "No necesito nada más", "Cállate un rato", "Eso es todo"],
+ "question": ["¿Cuánto mide el Teide?", "¿Cómo se quita una mancha de vino?", "¿Qué significa procrastinar?", "Explícame qué es una hipoteca", "¿A qué distancia está la Luna?", "¿Qué se celebra el doce de octubre?", "¿Quién juega esta noche la Champions?", "¿Cuántas calorías tiene un plátano?"],
+ "chat": ["Me aburro", "Cuéntame un chiste", "Hoy ha sido un día horrible", "Escríbeme un mensaje de cumpleaños para mi primo", "¿Cómo se dice buenos días en alemán?", "¿Tú qué opinas del fútbol?"],
+ "advice": ["¿Llego a hacer la compra antes de la cita?", "¿Qué hago primero hoy?", "¿Cuándo me viene mejor ir al gimnasio esta semana?"],
+ "unable": ["Enciende la luz del salón", "Llama a mi madre", "Pon música", "Pídeme un taxi"],
+ "fact": ["Mi hijo es alérgico a los frutos secos", "Soy vegetariana", "Mi coche es un Seat rojo"]
+}

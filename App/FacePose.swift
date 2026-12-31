@@ -39,8 +39,27 @@ struct FacePose: Equatable {
     var leftHand = HandPose.hidden(x: -60)
     var rightHand = HandPose.hidden(x: 60)
 
+    /// A la espera, pero despierto: mira alrededor, sonríe y de vez en cuando saluda.
     static let resting = [
-        FacePose(lift: 3, left: EyePose(height: 4), right: EyePose(height: 4)),
+        FacePose(left: EyePose(height: 27, browOffset: -2), right: EyePose(height: 27, browOffset: -2)),
+        // Mira a un lado y al otro.
+        FacePose(tilt: -4, gaze: CGSize(width: -7, height: -1),
+                 left: EyePose(height: 27, browOffset: -3, browAngle: -3), right: EyePose(height: 27, browOffset: -3, browAngle: 3)),
+        FacePose(tilt: 4, gaze: CGSize(width: 7, height: -1),
+                 left: EyePose(height: 27, browOffset: -3, browAngle: -3), right: EyePose(height: 27, browOffset: -3, browAngle: 3)),
+        // Curioso, mira hacia arriba.
+        FacePose(tilt: 6, lift: -2, gaze: CGSize(width: 3, height: -7),
+                 left: EyePose(height: 29, browOffset: -7, browAngle: -5), right: EyePose(height: 27, browOffset: -2, browAngle: 4)),
+        // Contento.
+        FacePose(lift: -3, left: EyePose(browOffset: -4, browAngle: -6, isSmiling: true),
+                 right: EyePose(browOffset: -4, browAngle: 6, isSmiling: true)),
+        // Guiña un ojo.
+        FacePose(tilt: 5, left: EyePose(height: 29, browOffset: -5, browAngle: -4),
+                 right: EyePose(browOffset: 1, browAngle: 5, isSmiling: true)),
+        // Saluda.
+        FacePose(tilt: 5, left: EyePose(browOffset: -5, browAngle: -6, isSmiling: true),
+                 right: EyePose(browOffset: -5, browAngle: 6, isSmiling: true),
+                 rightHand: HandPose(x: 82, y: -20, rotation: 16, fingers: HandPose.open)),
     ]
 
     /// Con la mano en la oreja.

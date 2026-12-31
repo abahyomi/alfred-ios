@@ -1,0 +1,182 @@
+{
+ "events": [
+  "¿Qué compromisos tengo hoy?",
+  "¿Tengo alguna quedada mañana?",
+  "¿He quedado con alguien el viernes?",
+  "¿Tengo algún compromiso esta semana?",
+  "Enséñame el calendario",
+  "¿Qué actividades tengo mañana?",
+  "¿Con quién he quedado hoy?",
+  "Léeme las citas de mañana",
+  "¿Hay alguna reunión hoy?"
+ ],
+ "tasks": [
+  "¿Qué me falta por hacer?",
+  "¿Qué quehaceres tengo hoy?",
+  "¿Qué cosas tengo pendientes?",
+  "¿Qué me queda por hacer?",
+  "¿Qué recados tengo hoy?",
+  "Dime los deberes de hoy",
+  "¿Qué tengo por hacer mañana?",
+  "Léeme la lista de tareas",
+  "¿Qué faena tengo hoy?",
+  "¿Qué cosas hay que hacer hoy?",
+  "¿Qué debo hacer hoy?"
+ ],
+ "summary": [
+  "¿Cómo se presenta el día?",
+  "¿Qué me espera hoy?",
+  "¿Cómo viene el día?",
+  "¿Cómo tengo el día?",
+  "¿Qué hay para hoy?",
+  "¿Tengo algo mañana?",
+  "¿Qué plan tengo hoy?",
+  "Ponme al día",
+  "¿Qué hay hoy?",
+  "¿Cómo tengo la mañana?",
+  "¿Qué tal tengo la semana?",
+  "¿Qué me toca mañana en la agenda?",
+  "¿Tengo algo que hacer el sábado?",
+  "¿Tengo el viernes libre?",
+  "¿Cómo pinta mi semana?"
+ ],
+ "weather": [
+  "¿Hace bueno?",
+  "¿Hace malo hoy?",
+  "¿Qué día hace?",
+  "¿Cómo está el día fuera?",
+  "¿Está lloviendo?",
+  "¿Me llevo paraguas?",
+  "¿Me abrigo hoy?",
+  "¿Qué ropa me pongo hoy?",
+  "Dime la previsión de mañana",
+  "¿Hará sol mañana?",
+  "¿Hace fresco?",
+  "¿Va a hacer viento mañana?",
+  "¿Hay tormenta?",
+  "¿Habrá nubes mañana?",
+  "Dame el parte meteorológico",
+  "¿Qué temperatura hay?",
+  "¿Hace mucho calor en Telde?"
+ ],
+ "mail": [
+  "¿Tengo algún email?",
+  "Mira mi bandeja de entrada",
+  "¿Me ha escrito alguien al correo?",
+  "Léeme los mails",
+  "¿Tengo correo nuevo?",
+  "¿Me ha llegado algún correo?",
+  "Revisa mi correo"
+ ],
+ "chats": [
+  "Léeme los guasaps",
+  "¿Tengo wasaps?",
+  "¿Me han escrito por WhatsApp?",
+  "¿Tengo mensajes nuevos?",
+  "Léeme los mensajes"
+ ],
+ "alarms": [
+  "¿A qué hora tengo el despertador?",
+  "¿Tengo puesta la alarma?",
+  "¿Qué despertadores tengo?",
+  "Dime las alarmas"
+ ],
+ "createAlarm": [
+  "Despiértame a las siete",
+  "Pon el despertador a las 7",
+  "Ponme la alarma a las 8 de la mañana",
+  "Programa una alarma para mañana a las 6",
+  "Levántame a las siete y media",
+  "Quiero despertarme a las 7"
+ ],
+ "createReminder": [
+  "Hazme acordar de sacar la basura a las nueve",
+  "Acuérdame de llamar a Luis",
+  "Que no se me pase llamar a Luis",
+  "No me dejes olvidar las pastillas a las ocho",
+  "Ponme un recordatorio de comprar leche",
+  "Apúntame que tengo que comprar pan",
+  "Tengo que comprar pan mañana",
+  "Recuérdame lo del seguro el lunes",
+  "Avísame a las seis para sacar el pollo",
+  "Échame un aviso a las seis para la lavadora",
+  "Dame un toque a las cinco para salir",
+  "Méteme en la lista comprar huevos",
+  "Pégame un aviso mañana para ir al banco"
+ ],
+ "createEvent": [
+  "He quedado con Ana mañana a las cinco",
+  "Apunta en el calendario cena con Luis el viernes a las nueve",
+  "Méteme en la agenda dentista el lunes a las diez",
+  "Tengo médico mañana a las once",
+  "Agéndame una reunión mañana a las 10",
+  "Reserva mañana a las 5 para el gimnasio",
+  "Pon en mi calendario gimnasio mañana a las siete"
+ ],
+ "change": [
+  "Quita la alarma",
+  "Anula la cita del dentista",
+  "Aplaza la reunión a las seis",
+  "Retrasa la cita del dentista una hora",
+  "Elimina el recordatorio de comprar pan",
+  "Suprime la reunión de mañana",
+  "Ya he comprado el pan",
+  "Táchame lo de comprar pan",
+  "Desactiva la alarma",
+  "Mueve la reunión al jueves"
+ ],
+ "time": [
+  "¿Qué hora tenemos?",
+  "¿Me dices la hora?",
+  "Hora",
+  "¿Tienes hora?",
+  "¿Sabes qué hora es?",
+  "Dime la hora, por favor",
+  "¿Qué hora es ya?"
+ ],
+ "date": [
+  "¿A qué estamos hoy?",
+  "¿Qué fecha es?",
+  "¿A cuánto estamos?",
+  "¿En qué día estamos?",
+  "¿Qué día de la semana es?",
+  "¿Qué día es?"
+ ],
+ "help": [
+  "¿Para qué sirves?",
+  "¿Qué cosas haces?",
+  "¿En qué me puedes ayudar?",
+  "¿Qué sabes hacer?",
+  "Ayúdame"
+ ],
+ "stop": [
+  "Ya puedes descansar",
+  "Ya no te necesito",
+  "Déjalo ya",
+  "Hemos terminado",
+  "Puedes irte",
+  "Ya está, gracias"
+ ],
+ "question": [
+  "¿Quién inventó el calendario?",
+  "¿Qué es un compromiso?",
+  "¿Qué temperatura tiene el Sol?",
+  "¿Cómo se hace el pan?",
+  "¿Cuál es el mejor plan de pensiones?",
+  "¿Qué actividades hay en Las Palmas?",
+  "¿Qué es una quedada?",
+  "¿Qué ropa llevaban los romanos?",
+  "¿Cómo se forma una tormenta?",
+  "¿Quién escribió El correo del zar?",
+  "¿Por qué hace viento?",
+  "Cuéntame algo de Canarias",
+  "¿Qué día se descubrió América?",
+  "Háblame del despertador",
+  "¿Cuánto cuesta un paraguas?",
+  "¿Qué deberes tiene un ciudadano?",
+  "¿Cómo está el Real Madrid?",
+  "¿Hay vida en Marte?",
+  "¿Qué hay en Marte?",
+  "¿Quién ha ganado hoy?"
+ ]
+}

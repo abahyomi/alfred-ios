@@ -1,0 +1,82 @@
+name: Evaluar modelos
+
+# Compara modelos pequeños y gratuitos para los dispositivos que no tienen la inteligencia de Apple.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["evaluacion/**", "App/MindEngine.swift"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evaluar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        modelo:
+          - Qwen3-1.7B-GGUF
+          - gemma-4-E2B-it-GGUF
+          # El de la inteligencia de internet, más comprimido para que quepa en un ordenador de GitHub.
+          - gemma-4-26B-A4B-it-GGUF
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: Windows
+      - name: Descargar el modelo
+        run: |
+          api="https://huggingface.co/api/models/unsloth/${{ matrix.modelo }}"
+          version=$(curl -fsS "$api" | jq -r .sha)
+          curl -fsS "$api/tree/$version" | jq -r '${{ contains(matrix.modelo, '26B') && '[.[]|select((.path|test("^[^/]*.gguf$")) and (.path|test("mmproj|mtp";"i")|not) and .size<11500000000)]|max_by(.size)' || '.[]|select(.path|test("-Q4_K_M.gguf$"))' }}|[.path,.size,.lfs.oid]|@tsv' > archivo
+          curl -fsSL --retry 3 -o modelo.gguf "https://huggingface.co/unsloth/${{ matrix.modelo }}/resolve/$version/$(cut -f1 archivo)"
+          echo "::notice::$version $(tr '\t' ' ' < archivo)"
+      - run: node evaluacion/evaluar.js modelo.gguf "${{ matrix.modelo }}" resultados
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.modelo }}
+          path: resultados
+
+  # El mismo modelo con el código Swift que lleva el iPhone.
+  iphone:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compilar
+        run: |
+          apt-get update -q && apt-get install -qy cmake curl g++ make > /dev/null
+          version=$(sed -n 's/^version=//p' preparar-llama.sh)
+          git clone -q --depth 1 --branch "$version" https://github.com/ggml-org/llama.cpp /llama
+          cmake -S /llama -B /lb -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF > /dev/null
+          cmake --build /lb -j4 --target llama > /dev/null && ls /lb/bin
+          cd evaluacion/iphone
+          swift build -c release --scratch-path /ei -Xcc -I/llama/include -Xcc -I/llama/ggml/include -Xlinker -L/lb/bin 2>&1 | grep -E 'error|Compl' | sed 's/^.*error/::error::&/'
+      - name: Medir
+        run: |
+          curl -fsSL --retry 3 -o /modelo.gguf "$(grep -o 'https://huggingface.co[^"]*' App/OwnMind.swift)"
+          LD_LIBRARY_PATH=/lb/bin /ei/release/evaluar /modelo.gguf evaluacion Windows/core/meaning.json
+
+  publicar:
+    needs: modelo
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: resultados
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./publicar.sh resultados evaluacion-modelos

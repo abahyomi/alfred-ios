@@ -3,7 +3,10 @@
 // si cambia una regla en un lado hay que cambiarla en el otro. Las pruebas son las mismas.
 const { words: split, startsWith, includesPhrase } = require('./text');
 const { startOfDay, addDays, at, daysBetween } = require('./dates');
-const { errand, simplify } = require('./reminder-phrases');
+const { asks, errand, simplify } = require('./reminder-phrases');
+const { mailQuery, asksForChats, asksToWrite } = require('./mail');
+const { parseOrder } = require('./orders');
+const { lessonRequest } = require('./lessons');
 
 const list = (text) => new Set(text.trim().split(/\s+/));
 const lines = (...items) => new Set(items);
@@ -16,7 +19,7 @@ const farewells = lines(
   'para', 'para ya', 'para de escuchar', 'deja de escuchar', 'deja de escucharme', 'ya no escuches', 'no escuches mas',
   'adios', 'hasta luego', 'hasta manana', 'hasta pronto', 'chao', 'chau', 'chao chao', 'eso es todo', 'eso es todo por hoy', 'nada mas',
   'no nada mas', 'ya esta', 'callate', 'silencio', 'basta', 'basta ya', 'stop', 'termina', 'descansa', 'apagate',
-  'desconectate', 'duermete', 'no gracias', 'nada');
+  'desconectate', 'duermete', 'no gracias', 'nada', 'dejalo', 'cancela');
 const wellbeing = lines('como estas', 'como estas hoy', 'que tal', 'que tal estas', 'que tal todo', 'como te va', 'como va',
   'como va todo', 'como andas');
 const weekdays = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
@@ -31,6 +34,13 @@ const dayPartHours = [9, 17, 21];
 /** Expresiones sin hora exacta y los minutos que se esperan. */
 const vagueDelays = [['dentro de un ratito', 10], ['dentro de un rato', 30], ['en un ratito', 10], ['en un rato', 30],
   ['en seguida', 10], ['enseguida', 10], ['mas tarde', 120], ['luego', 120]].map(([phrase, minutes]) => [phrase.split(' '), minutes]);
+
+const vocabulary = list(`que cual cuales cuantos cuantas como tengo tenemos hay mi mis me dime leeme ensename dame ver son
+  el la los las lo de del al para por en a y un una algun alguna algo todo todas todos
+  hoy manana pasado semana dia tarde noche esta este proximo ahora favor alfred oye hola
+  tarea tareas recordatorio recordatorios pendiente pendientes evento eventos cita citas reunion reuniones
+  calendario importante importantes agenda resumen planes hacer lista libre estoy
+  clima tiempo hace hara va llover llueve llovera lluvia frio calor sol viento temperatura grados paraguas`);
 
 const number = (key) => (/^\d+$/.test(key ?? '') ? Number(key) : Object.hasOwn(numbers, key) ? numbers[key] : null);
 const weekdayOf = (key) => (Object.hasOwn(weekdays, key) ? weekdays[key] : null);
@@ -101,7 +111,12 @@ class CommandParser {
   /** Entiende también lo que se apoya en la petición anterior: tras preguntar por el clima, «¿y mañana?» o «¿y en Madrid?». */
   parseAfter(text, previous) {
     const command = this.parse(text);
-    if (command.type !== 'question' || !previous) return command;
+    if (!previous) return command;
+    // Tras oír sus recordatorios, «bórralos» y «borra todo» hablan de ellos.
+    const listed = { tasks: 'task', events: 'event', alarms: 'alarm' }[previous.type];
+    if (command.type === 'change' && command.action === 'delete' && !command.kind && !command.title && listed
+      && (command.isAll || (command.isPronoun && /(los|las)$/.test(split(text).at(-1).key)))) return { ...command, kind: listed, isAll: true };
+    if (command.type !== 'question') return command;
     const words = split(text);
     if (words[0]?.key !== 'y') return command;
     words.shift();
@@ -130,7 +145,7 @@ class CommandParser {
     if (!words.length) return { type: 'greeting' };
     const keys = keysOf(words);
     if (isFarewell(keys)) return { type: 'stop' };
-    const special = closing(keys) ?? parseSearch(words) ?? this.parseReminder(words);
+    const special = closing(keys) ?? parseSearch(words) ?? (asksToWrite(keys) ? { type: 'cannotWrite' } : null) ?? parseOrder(this, words) ?? this.parseReminder(words);
     if (special) return special;
 
     const set = new Set(keys);
@@ -157,6 +172,9 @@ class CommandParser {
     const isWeatherNow = period !== null || some(set, list('hace va esta hay'));
     if (asksWeather && !isDefinition && (!isGeneral || isWeatherNow)) return { type: 'weather', period: period ?? 0, city: cityIn(words) };
     if (isGeneral) return question;
+    const mail = !isDefinition && mailQuery(keys, isPersonal, period === 0);
+    if (mail) return mail;
+    if (!isDefinition && asksForChats(keys, isPersonal)) return { type: 'chats' };
 
     const asksTasks = some(set, list('tarea tareas recordatorio recordatorios pendiente pendientes'))
       || (set.has('hacer') && set.has('tengo')) || includesPhrase(keys, ['me', 'toca']) || includesPhrase(keys, ['me', 'queda']);
@@ -177,14 +195,51 @@ class CommandParser {
     return question;
   }
 
+  /** "¿Quién pintó Las Meninas?": pregunta por el mundo sin ninguna duda. */
+  static isClearQuestion(text) {
+    const keys = keysOf(split(text));
+    const starts = list('quien quienes cual cuales cuando cuanto cuantos cuanta cuantas donde busca buscame');
+    return (starts.has(keys[0]) || startsWith(keys, ['por', 'que']) || startsWith(keys, ['que', 'es']))
+      && !some(new Set(keys), list('me mi mis tengo debo estoy hoy manana'));
+  }
+
+  /** Si las reglas no dejan duda de lo que se pide. Si la dejan, conviene que decida el modelo, si lo hay:
+   * "tengo médico mañana a las once" no pregunta por la agenda. */
+  isCertain(command, text) {
+    const words = split(text);
+    switch (command.type) {
+      case 'question': return CommandParser.isClearQuestion(text);
+      case 'change': return command.isSure || command.isPronoun;
+      case 'createReminder': return !command.title || asks(words);
+      // «Escríbeme un mensaje de cumpleaños» no pregunta por los suyos.
+      case 'chats': return !words.some(({ key }) => /^(escrib|redact|invent)(e|a|i|ir|ar)(me)?$/.test(key));
+      case 'tasks': case 'events': case 'summary': case 'weather': {
+        if (CommandParser.isClearQuestion(text)) return false;
+        const city = new Set(keysOf(split(cityIn(words) ?? '')));
+        return words.every(({ key }) => vocabulary.has(key) || weekdayOf(key) !== null || city.has(key));
+      }
+      default: return true;
+    }
+  }
+
   /** Si a la frase le falta el final: acaba en "que" o "para", o pide un recordatorio sin decir de qué. */
   static seemsUnfinished(text) {
     const keys = keysOf(split(text));
     if (!keys.length || (keys.length === 1 && keys[0] === 'para')) return false;
     if (list('que de del para a al el la las los un una y en con por mi su o').has(keys.at(-1))) return true;
-    const command = new CommandParser().parse(text);
+    const parser = new CommandParser();
+    // "Cuando diga modo trabajo...": falta qué hacer.
+    if (lessonRequest(parser, text)?.action === '') return true;
+    const command = parser.parse(text);
     return command.type === 'createReminder' && !command.title;
   }
+
+  // Lo que usan las órdenes de orders.js.
+  number(key) { return number(key); }
+  simplify(text) { return simplify(split(text)); }
+  extractTime(words) { return extractTime(words); }
+  extractDayPart(words) { return extractDayPart(words); }
+  moment(day, hour, minute) { return at(addDays(startOfDay(this.now), day), hour, minute); }
 
   offsetTo(weekday) { return (weekday - this.now.getDay() + 7) % 7; }
 

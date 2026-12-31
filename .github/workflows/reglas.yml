@@ -1,0 +1,24 @@
+name: Probar las reglas
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["Core/**", "Windows/test/*.json", ".github/workflows/reglas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test --package-path Core 2>&1 | tee salida.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      # Las sesiones no pueden bajar el registro: los fallos van como anotaciones.
+      - if: failure()
+        shell: bash
+        run: grep -E "error:" salida.txt | sort -u | head -9 | sed 's/^/::error::/'

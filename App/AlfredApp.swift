@@ -18,8 +18,7 @@ struct AlfredApp: App {
                     default: break
                     }
                 }
-                .onChange(of: assistant.isAwaitingName || assistant.state != .idle, initial: true) { _, isBusy in
-                    // Si la pantalla se bloquea, deja de oír su nombre.
+                .onChange(of: assistant.needsScreen, initial: true) { _, isBusy in
                     UIApplication.shared.isIdleTimerDisabled = isBusy
                 }
         }

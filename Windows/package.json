@@ -1,7 +1,7 @@
 {
   "name": "alfred",
   "productName": "Alfred",
-  "version": "1.0.0",
+  "version": "1.4.2",
   "description": "Alfred, asistente de voz",
   "author": "Alfred",
   "private": true,
@@ -13,6 +13,7 @@
     "prueba": "node prueba.js"
   },
   "dependencies": {
+    "node-llama-cpp": "3.22.5",
     "sherpa-onnx-node": "2.0.4"
   },
   "devDependencies": {
@@ -34,7 +35,10 @@
       "icono.png",
       "core",
       "ui",
-      "!test"
+      "!test",
+      "!node_modules/@node-llama-cpp/*-{cuda,cuda-ext,vulkan}/**",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/node-llama-cpp/templates/**"
     ],
     "extraResources": [
       {
@@ -43,7 +47,8 @@
       }
     ],
     "asarUnpack": [
-      "node_modules/sherpa-onnx-*/**"
+      "node_modules/sherpa-onnx-*/**",
+      "node_modules/@node-llama-cpp/**"
     ],
     "win": {
       "target": [

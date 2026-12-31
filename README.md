@@ -9,6 +9,11 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
+| «¿Tengo correos importantes?», «léeme los correos de hoy», «mira mi correo del trabajo» | Gmail, con una contraseña de aplicación |
+| «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
+| «Ponme una cita con el dentista el jueves a las 10», «pásala al viernes», «borra la cita» | Crea, cambia o borra eventos en Calendario |
+| «Cambia el recordatorio de regar las plantas a las 12», «marca comprar pan como hecho» | Cambia, borra o completa en Recordatorios |
+| «Despiértame a las 7 de lunes a viernes», «¿qué alarmas tengo?», «borra la alarma de las 7» | Alarmas de iOS (26 o posterior) |
 | «¿Quién ganó el Mundial de 2010?», «busca en Google recetas de paella» | Internet, con Exa o Wikipedia |
 
 El calendario del iPhone no guarda qué eventos son importantes. Alfred considera importantes los que tienen aviso,
@@ -24,6 +29,11 @@ tu nombre > iCloud, y las notificaciones de la app Recordatorios permitidas. En 
 Alfred si se ha abierto o iOS lo ha despertado después de pedirlo. Por eso el aviso puede llegar dos veces. Sin conexión, solo
 avisa el dispositivo en el que lo pediste.
 
+Al mantener pulsada la notificación salen «Hecho», «En 10 minutos», «En 1 hora» y «Responder», donde puedes escribir
+«mañana a las 9», «hecho» o «bórralo». La notificación de la app Recordatorios, en el otro dispositivo, tiene sus propios botones.
+
+Antes de borrar algo, Alfred pregunta. De un evento que se repite, cambia o borra solo esa vez.
+
 Si no dices la hora:
 
 - «Por la mañana» son las 9:00; «al mediodía», las 12:00; «por la tarde», las 17:00; «por la noche», las 21:00.
@@ -33,9 +43,28 @@ Si no dices la hora:
 
 ## Cómo te entiende
 
-Reconoce muchas formas de pedir lo mismo («¿me puedes recordar…?», «avísame…», «que no se me olvide…»). Si no reconoce la
-frase y el dispositivo tiene Apple Intelligence (iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26),
-la interpreta ese modelo, que es gratuito y no envía nada fuera.
+Las frases evidentes («¿qué tareas tengo hoy?») se resuelven con reglas, al momento. Con las demás, si el dispositivo tiene Apple Intelligence
+(iPhone 15 Pro o posterior, iPad con chip M1 o posterior o A17 Pro, con iOS 26), decide ese modelo por el sentido, lo que se acaba de hablar y lo
+que le has enseñado: «¿con quién he quedado?», «al final no voy al dentista». También aconseja con tu agenda, tus tareas
+y el tiempo («¿me da tiempo a ir al gimnasio antes de la reunión?»), charla y escribe textos. Es gratuito y no envía nada fuera. Hay que tener activado
+**Ajustes > Apple Intelligence y Siri**. En un iPhone sin Apple Intelligence, como el 14, se
+puede descargar una **inteligencia propia** en los ajustes de Alfred: Qwen3 1.7B (1,1 GB, licencia Apache 2.0), que se mueve con
+[llama.cpp](https://github.com/ggml-org/llama.cpp) dentro del teléfono. Sin ninguna de las dos, se usan solo las reglas.
+
+Quien quiera más puede encender en los ajustes la **inteligencia de internet**: Gemma 4 26B en Cloudflare Workers AI, con una clave gratuita propia
+(10.000 «neuronas» al día). Recibe lo que se le dice a Alfred, pero nunca la agenda, los correos, los mensajes ni lo que se le ha enseñado; los consejos
+sobre el día los sigue pensando el dispositivo. Si falla o se acaba lo gratuito, Alfred sigue con la inteligencia del dispositivo.
+
+Si se equivoca, corrígele: «no, me refiero a mis citas». Lo hace y pregunta si lo recuerda para la próxima vez.
+
+## Qué puede aprender
+
+- **Datos:** «aprende que mi madre se llama Ana», y después «¿cómo se llama mi madre?». Un dato nuevo sobre lo mismo sustituye al anterior.
+- **Órdenes:** «cuando diga modo trabajo, dime mis eventos y el tiempo». Solo pueden juntar cosas que Alfred ya sabe hacer, y ninguna que
+  borre, cambie o envíe algo. «Cuando diga eso, …» sirve para lo que acabas de decir y no entendió.
+- **Repasarlo y olvidarlo:** «¿qué has aprendido?», «olvida lo de mi madre», o en **Ajustes > Lo que he aprendido**.
+
+Se guarda en el dispositivo y, con la memoria compartida, sin cifrar en tu iCloud Drive: no le enseñes contraseñas.
 
 ## Cómo se activa
 
@@ -43,8 +72,26 @@ la interpreta ese modelo, que es gratuito y no envía nada fuera.
   continuar sin repetir su nombre. También empieza con «buenos días», «buenas tardes» o «buenas noches», aunque no digas su
   nombre. Termina cuando le dices «gracias», «perfecto», «chao», «para» o «adiós», o al tocar el botón. Mientras habla
   no te oye: toca la cara para interrumpirle. Mientras escucha, la pantalla no se apaga sola y iOS muestra el punto naranja del micrófono.
-- **Con la app cerrada o el iPhone bloqueado:** iOS no permite que una app espere su nombre. Di «Oye Siri, hablar con Alfred».
+- **En segundo plano o con la pantalla bloqueada:** si dejas Alfred abierto y pasas a otra app o bloqueas el dispositivo, sigue
+  respondiendo a su nombre. Usa un oído propio incluido en la app, porque el de Apple no funciona ahí. Si nadie habla en 15 segundos,
+  o lo que oye no parece para él, termina la conversación. Gasta más batería, y se quita en los ajustes de Alfred.
+- **Deja de oírte** si cierras Alfred deslizándolo, si reinicias o si iOS lo cierra por falta de memoria. Una llamada u otra app
+  que use el micrófono también puede cortarlo: si no consigue volver, te avisa con una notificación. Ábrelo para que siga.
+- **Con la app cerrada del todo:** di «Oye Siri, hablar con Alfred».
 - El botón de la oreja, arriba a la derecha, activa o desactiva la espera del nombre.
+
+## Correo y WhatsApp
+
+**Gmail:** activa la verificación en dos pasos de tu cuenta de Google, crea una
+[contraseña de aplicación](https://myaccount.google.com/apppasswords) y pégala en los ajustes de Alfred, en cada dispositivo. Admite varias
+cuentas. Lo importante lo decide Gmail. Alfred abre la bandeja en modo de solo lectura: no marca, manda ni borra nada. La contraseña se guarda
+cifrada en el dispositivo y no se comparte.
+
+**WhatsApp:** Alfred no entra en tu cuenta. Una automatización de Atajos (iOS 27) le pasa el texto de cada notificación, siguiendo los pasos de sus
+ajustes. No conoce los mensajes antiguos, las fotos, los audios ni los chats silenciados. Los mensajes se guardan tres días en el
+dispositivo y, si compartes la memoria, en tu iCloud Drive, para que el iPad y los ordenadores también puedan leértelos.
+
+Lo que Alfred te lee queda en la conversación y, si compartes la memoria, en tu iCloud Drive.
 
 ## Buscar en internet
 

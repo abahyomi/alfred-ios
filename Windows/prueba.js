@@ -42,7 +42,7 @@ function record(phrases) {
   fs.writeFileSync(path.join(shared, 'iphone.json'), JSON.stringify({
     format: 1, device: { id: 'iphone', name: 'el iPhone', kind: 'iphone' }, updatedAt: at(0),
     messages: [{ id: '1', author: 'person', text: '¿Qué tareas tengo hoy?', at: at(-3) }, { id: '2', author: 'assistant', text: 'Tienes una tarea para hoy: Comprar pan.', at: at(-3) }],
-    reminders: [], agenda: { readAt: at(0), events: [], tasks: [{ id: 'a', title: 'Comprar pan', due: at(0), hasTime: false }] },
+    reminders: [], changes: [], agenda: { readAt: at(0), events: [{ id: 'e', title: 'Dentista', start: at(1440), end: at(1500), isAllDay: false, isImportant: true }], tasks: [{ id: 'a', title: 'Comprar pan', due: at(0), hasTime: false }] },
   }));
 
   const app = await _electron.launch({ executablePath, args: [`--user-data-dir=${data}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
@@ -73,10 +73,51 @@ function record(phrases) {
     const own = () => JSON.parse(fs.readFileSync(path.join(shared, 'pc.json'), 'utf8'));
     assert.equal(own().reminders[0].title, 'Beber agua');
     assert.equal(own().messages.length, 6);
+    const say = async (text, reply, longest = 10_000) => {
+      const before = await page.locator('#messages .assistant').count();
+      await page.fill('#draft', text);
+      await page.keyboard.press('Enter');
+      await page.locator('#messages .assistant').nth(before).filter({ hasText: reply }).waitFor({ timeout: longest });
+      await wait(status, 'Di «Alfred»', 60_000);
+    };
+    await say('Cancela el dentista', '¿Borro el evento «Dentista»');
+    await say('Sí', 'He borrado el evento «Dentista»');
+    await say('Crea un evento cena con Ana mañana a las 9 de la noche', 'He apuntado «Cena con Ana» en tu calendario para mañana a las 21:00');
+    assert.deepEqual(own().changes.map((each) => [each.title, each.isDeleted]), [['Dentista', true], ['Cena con Ana', false]]);
+    await say('Aprende que mi madre se llama Ana', 'Aprendido: tu madre se llama Ana');
+    await say('¿Cómo se llama mi madre?', 'Tu madre se llama Ana');
+    await say('Cuando diga modo trabajo, dime la hora y mis tareas', 'Cuando digas «modo trabajo»');
+    await say('Modo trabajo', /(Son las|Es la) .*Beber agua|(Son las|Es la) .*tarea/);
+    await capture('8-aprende');
+    await say('Pon una alarma en un minuto', 'Alarma puesta para');
+    await page.locator('#alarm').waitFor({ timeout: 80_000 });
+    await page.waitForTimeout(500);
+    await capture('6-alarma');
+    await page.click('#alarm-stop');
+    await page.locator('#alarm').waitFor({ state: 'hidden', timeout: 3000 });
     await page.click('#settings-open');
     await page.waitForTimeout(400);
     await capture('5-ajustes');
-    await page.waitForTimeout(75_000);
+    await page.locator('#lessons li').nth(1).waitFor({ timeout: 3000 });
+    await page.locator('#mail-form').scrollIntoViewIfNeeded();
+    await page.locator('#clear').scrollIntoViewIfNeeded();
+    await capture('7-correo');
+    // La inteligencia propia: descargarla, abrirla y entender lo que las reglas no saben.
+    await page.locator('#brain-action').scrollIntoViewIfNeeded();
+    await page.click('#brain-action');
+    await wait(page.locator('#brain-status'), /\d+ %/, 60_000);
+    await capture('9-descarga');
+    await wait(page.locator('#brain-status'), 'Activa', 600_000);
+    await capture('10-inteligencia');
+    await page.click('#settings-close');
+    await say('Pega un silbido mañana a las cinco para recoger a la niña', /Te recordaré «Recoger a la niña» mañana a las 17:00/, 40_000);
+    await say('¿Voy muy liado mañana?', /Cena con Ana/, 40_000);
+    await say('Al final no ceno con Ana', '¿Borro el evento «Cena con Ana»', 40_000);
+    await say('No', 'no borro nada');
+    await say('Hoy ha sido un día horrible', /\S/, 60_000);
+    await say('¿Me da tiempo a ir al gimnasio mañana antes de la cena?', /gimnasio/, 90_000);
+    await capture('11-entiende');
+    await page.waitForTimeout(8000);
     assert.match(fs.readFileSync(path.join(data, 'ajustes.json'), 'utf8'), /Beber agua\|/);
     console.log('Todo funciona');
   } catch (error) {

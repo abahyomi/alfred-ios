@@ -3,6 +3,19 @@ name: Probar en el simulador
 # Gasta minutos de Mac, así que solo se lanza a mano o al subir a la rama de pruebas.
 on:
   workflow_dispatch:
+    inputs:
+      maquina:
+        description: macos-26 o, si no hay libres, macos-15
+        default: macos-26
+      dispositivos:
+        description: Qué simuladores
+        default: '["iPhone", "iPad"]'
+      prueba:
+        description: Solo una prueba, por ejemplo testLearns
+        default: ""
+      version:
+        description: Un commit anterior, para saber si algo ya fallaba
+        default: ""
   push:
     branches: [pruebas-pantalla]
 
@@ -11,24 +24,41 @@ permissions:
 
 jobs:
   simulador:
-    runs-on: macos-26
+    runs-on: ${{ inputs.maquina || 'macos-26' }}
+    env:
+      # La de macos-15 trae también versiones antiguas de Xcode.
+      DEVELOPER_DIR: ${{ inputs.maquina == 'macos-15' && '/Applications/Xcode_26.3.app' || '/Applications/Xcode.app' }}
     strategy:
       fail-fast: false
       matrix:
-        dispositivo: [iPhone, iPad]
-    timeout-minutes: 20
+        dispositivo: ${{ fromJSON(inputs.dispositivos || '["iPhone", "iPad"]') }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.version }}
       - uses: actions/cache@v6
         with:
           path: Voice
           key: ${{ hashFiles('preparar-voz.sh') }}
       - run: ./preparar-voz.sh
+      - uses: actions/cache/restore@v6
+        id: llama
+        with:
+          path: Llama
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
+      - run: ./preparar-llama.sh
+      # Se guarda ya, aunque luego falle algo: tarda mucho en compilarse.
+      - uses: actions/cache/save@v6
+        if: steps.llama.outputs.cache-hit != 'true'
+        with:
+          path: Llama
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Preparar el simulador
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("${{ matrix.dispositivo }}"))][-1].udid')
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("${{ matrix.dispositivo }}"))][-1].udid')
           echo "SIM=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id"
@@ -41,16 +71,31 @@ jobs:
             xcrun simctl privacy "$SIM" grant "$permiso" com.alfred.asistente
           done
       - name: Probar
+        env:
+          # Lo que empieza por TEST_RUNNER_ llega a las pruebas sin ese principio.
+          TEST_RUNNER_CON_INTELIGENCIA: ${{ inputs.prueba == 'testOwnMind' && '1' || '' }}
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt
+          xcodebuild test-without-building -project Alfred.xcodeproj -scheme Alfred -destination "id=$SIM" -derivedDataPath build ${{ inputs.prueba && format('-only-testing:AlfredUITests/ConversationTests/{0}', inputs.prueba) || '' }} -resultBundlePath resultado.xcresult 2>&1 | tee salida.txt
       - name: Mostrar fallos
         if: failure()
-        run: grep -hE "error:|Fatal|crash" salida.txt | sort -u | head -8 | sed 's/^/::error::/' || true
+        run: |
+          grep -hE "error:|Fatal|crash" salida.txt | sort -u | head -8 | sed 's/^/::error::/' || true
+          echo "::error::$(grep -v '^$' salida.txt | tail -15 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      # Con las capturas va lo que iOS cuenta de Alfred: si se cerró solo o si no llegó a despertarlo.
+      - name: Recoger el registro
+        if: failure() || inputs.prueba
+        run: |
+          mkdir -p registro
+          cp ~/Library/Logs/DiagnosticReports/Alfred* registro/ || true
+          xcrun simctl spawn "$SIM" log show --last 8m --style compact --predicate 'eventMessage CONTAINS "com.alfred.asistente" OR process == "Alfred"' | cut -c1-400 | tail -40000 > registro/registro.txt || true
       - name: Publicar capturas
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
+          if [ -d registro ]; then cp -R registro capturas/; fi
+          # El vídeo de una prueba larga no cabe en GitHub.
+          find capturas -size +90M -delete
           ./publicar.sh capturas capturas-${{ matrix.dispositivo }}

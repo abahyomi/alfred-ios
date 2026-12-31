@@ -19,8 +19,21 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                background
+                Section {
+                    NavigationLink { LessonsView(assistant: assistant) } label: {
+                        LabeledContent("Lo que he aprendido", value: assistant.lessons.count.formatted())
+                    }
+                    if !hasOwnMind { LabeledContent("Inteligencia de Apple", value: Interpreter.problem == nil ? "Activa" : "No disponible") }
+                } footer: {
+                    if !hasOwnMind { Text(Interpreter.problem ?? "Alfred la usa para entenderte por el sentido. Es gratis y no saca nada del dispositivo.") }
+                }
+                if hasOwnMind { ownMind }
+                CloudSettings()
                 sharing
                 internet
+                MailSettings()
+                ChatSettings()
                 Section {
                     row("Alfred", detail: "Tranquila y cercana", voice: .alfred(NeuralVoice.main))
                     ForEach(NeuralVoice.others, id: \.self) { number in
@@ -45,6 +58,48 @@ struct SettingsView: View {
         }
         // Al volver de los ajustes de iOS puede haber voces nuevas.
         .onChange(of: phase, initial: true) { systemVoices = Speaker.systemVoices }
+    }
+
+    // MARK: - Inteligencia propia
+
+    private let hasOwnMind = Interpreter.isUnsupported && OwnMind.fits
+
+    private var ownMind: some View {
+        let mind = OwnMind.shared
+        return Section {
+            switch mind.state {
+            case .none, .failed:
+                Button("Descargar (\(OwnMind.size.formatted(.byteCount(style: .file))))") { mind.download() }
+            case .downloading(let progress):
+                ProgressView("Descargando, \(progress) %", value: Double(progress), total: 100)
+                Button("Parar la descarga", role: .destructive) { mind.remove() }
+            case .checking:
+                ProgressView("Comprobando la descarga…")
+            case .ready:
+                LabeledContent("Estado", value: mind.isPreparing ? "Preparándose, \(mind.preparation) %" : mind.isStuck ? "Sin memoria libre" : "Activa")
+                Button("Quitarla", role: .destructive) { mind.remove() }
+            }
+        } header: {
+            Text("Inteligencia propia")
+        } footer: {
+            switch mind.state {
+            case .failed(let problem): Text(problem)
+            case .downloading: Text("Necesita wifi. Sigue aunque bloquees el teléfono o uses otra app.")
+            case .ready where mind.isStuck: Text("Ahora mismo no cabe en la memoria, así que Alfred te entiende con sus propias reglas. Cierra otras apps y vuelve a abrir Alfred.")
+            default: Text("Con ella, Alfred te entiende por el sentido de lo que dices, charla y te dice lo que tienes ese día si le pides consejo. Es gratis y no saca nada del dispositivo. Con la pantalla bloqueada u otra app delante, te entiende con sus propias reglas. Es Qwen3, de Alibaba (licencia Apache 2.0).")
+            }
+        }
+    }
+
+    // MARK: - Segundo plano
+
+    private var background: some View {
+        Section {
+            Toggle("Escuchar en segundo plano", isOn: Bindable(assistant).listensInBackground)
+                .disabled(!assistant.listensForName)
+        } footer: {
+            Text("Responde a su nombre con otra app delante o la pantalla bloqueada, mientras no cierres Alfred del todo. Gasta más batería y el punto naranja del micrófono se queda encendido. Lo que oye mientras espera no sale del dispositivo.")
+        }
     }
 
     // MARK: - Memoria compartida

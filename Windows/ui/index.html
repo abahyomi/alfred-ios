@@ -22,6 +22,11 @@
     <button id="ear" class="plain"><svg viewBox="0 0 24 24"><path d="M7 9.5a5 5 0 0 1 10 0c0 4-3.6 4.6-3.6 7.6a2.9 2.9 0 0 1-5.4 1.4M10 10a2 2 0 0 1 4 0c0 1.6-1.6 1.8-1.6 3.2"/><path id="ear-off" d="M4 4l16 16"/></svg></button>
     <button id="settings-open" class="plain" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
   </header>
+  <div id="alarm" role="alert" hidden>
+    <strong id="alarm-text"></strong>
+    <button id="alarm-stop">Parar</button>
+    <button id="alarm-snooze">10 minutos más</button>
+  </div>
   <button id="face" aria-label="Cara de Alfred: hablar o detener"><canvas></canvas></button>
   <p id="caption" aria-live="polite"></p>
   <div id="suggestions"></div>
@@ -40,6 +45,28 @@
     <button id="folder" class="link">Elegir otra carpeta</button>
   </section>
   <section>
+    <h2>Inteligencia propia</h2>
+    <p id="brain-status" role="status"></p>
+    <progress id="brain-progress" max="100" hidden></progress>
+    <button id="brain-action" class="link"></button>
+  </section>
+  <section>
+    <h2>Inteligencia de internet</h2>
+    <form id="cloud-form">
+      <input id="cloud-account" aria-label="Account ID" placeholder="Account ID" autocomplete="off" required>
+      <input id="cloud-token" type="password" aria-label="API Token" placeholder="API Token" autocomplete="off" required>
+      <button class="link">Activar</button>
+    </form>
+    <button id="cloud-remove" class="link">Desactivarla y quitar la clave</button>
+    <p id="cloud-status" class="note" role="status"></p>
+    <a href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai" target="_blank">Crear una clave gratuita en Cloudflare</a>
+  </section>
+  <section>
+    <h2>Lo que he aprendido</h2>
+    <ul id="lessons"></ul>
+    <p class="note">Enséñame datos con «aprende que mi madre se llama Ana», o una orden nueva con «cuando diga modo trabajo, dime mis eventos y el tiempo». No me enseñes contraseñas: esto se guarda sin cifrar en tu carpeta compartida.</p>
+  </section>
+  <section>
     <h2>Tu ciudad, para el clima</h2>
     <form id="city-form"><input id="city" aria-label="Tu ciudad" placeholder="Por ejemplo, Telde" autocomplete="off"><button class="link">Guardar</button></form>
     <p id="city-status" class="note" role="status"></p>
@@ -50,6 +77,17 @@
     <button id="key-remove" class="link">Quitar la clave</button>
     <p id="key-status" class="note" role="status"></p>
     <a href="https://dashboard.exa.ai/api-keys" target="_blank">Crear una clave gratuita</a>
+  </section>
+  <section>
+    <h2>Correo de Gmail</h2>
+    <ul id="mail-accounts"></ul>
+    <form id="mail-form">
+      <input id="mail-address" type="email" aria-label="Dirección de Gmail" placeholder="Dirección de Gmail" autocomplete="off" required>
+      <input id="mail-password" type="password" aria-label="Contraseña de aplicación" placeholder="Contraseña de aplicación" autocomplete="off" required>
+      <button class="link">Añadir</button>
+    </form>
+    <p id="mail-status" class="note" role="status"></p>
+    <a href="https://myaccount.google.com/apppasswords" target="_blank">Crear una contraseña de aplicación</a>
   </section>
   <section>
     <h2>En este ordenador</h2>

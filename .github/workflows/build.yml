@@ -6,6 +6,14 @@ on:
     # Los cambios de la versión de Windows no gastan minutos de Mac.
     paths-ignore: ["Windows/**", ".github/workflows/windows.yml", "*.md"]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: Dejar el .ipa en la rama descargas
+        type: boolean
+        default: true
+      maquina:
+        description: macos-26 o, si no hay libres, macos-15
+        default: macos-26
 
 permissions:
   contents: read
@@ -22,8 +30,11 @@ jobs:
   app:
     # macOS gasta la cuota gratuita diez veces más rápido que Linux: solo se usa si pasan las pruebas.
     needs: pruebas
-    runs-on: macos-26
-    timeout-minutes: 20
+    runs-on: ${{ inputs.maquina || 'macos-26' }}
+    env:
+      # La de macos-15 trae también versiones antiguas de Xcode.
+      DEVELOPER_DIR: ${{ inputs.maquina == 'macos-15' && '/Applications/Xcode_26.3.app' || '/Applications/Xcode.app' }}
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -33,6 +44,18 @@ jobs:
           path: Voice
           key: ${{ hashFiles('preparar-voz.sh') }}
       - run: ./preparar-voz.sh
+      - uses: actions/cache/restore@v6
+        id: llama
+        with:
+          path: Llama
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
+      - run: ./preparar-llama.sh
+      # Se guarda ya, aunque luego falle algo: tarda mucho en compilarse.
+      - uses: actions/cache/save@v6
+        if: steps.llama.outputs.cache-hit != 'true'
+        with:
+          path: Llama
+          key: llama-${{ runner.arch }}-${{ hashFiles('preparar-llama.sh') }}
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Compilar sin firma
@@ -46,6 +69,7 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Alfred.app Payload/
           zip -qry Alfred.ipa Payload
       - name: Publicar para descargar
+        if: github.event_name == 'push' || inputs.publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

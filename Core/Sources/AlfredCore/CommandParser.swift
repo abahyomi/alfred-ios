@@ -2,8 +2,8 @@ import Foundation
 
 /// Entiende frases en español sin conexión ni servicios de pago.
 public struct CommandParser {
-    private let now: Date
-    private let calendar: Calendar
+    let now: Date
+    let calendar: Calendar
 
     public init(now: Date = Date(), calendar: Calendar = .current) {
         self.now = now
@@ -13,7 +13,23 @@ public struct CommandParser {
     /// Entiende también lo que se apoya en la petición anterior: tras preguntar por el clima, «¿y mañana?» o «¿y en Madrid?».
     public func parse(_ text: String, after previous: Command?) -> Command {
         let command = parse(text)
-        guard case .question = command, let previous else { return command }
+        guard let previous else { return command }
+        // Tras oír sus recordatorios, «bórralos» y «borra todo» hablan de ellos.
+        if case .edit(var query, .delete) = command, query.kind == nil, query.text.isEmpty {
+            let listed: Item.Kind? = switch previous {
+            case .tasks: .reminder
+            case .events: .event
+            case .alarms: .alarm
+            default: nil
+            }
+            let last = Self.words(in: text).last?.key ?? ""
+            if listed != nil, query.isAll || (query.isLast && (last.hasSuffix("los") || last.hasSuffix("las"))) {
+                query.kind = listed
+                query.isAll = true
+                return .edit(query, .delete)
+            }
+        }
+        guard case .question = command else { return command }
         var words = Self.words(in: text)
         guard words.first?.key == "y" else { return command }
         words.removeFirst()
@@ -39,6 +55,7 @@ public struct CommandParser {
         "adios", "hasta luego", "hasta manana", "hasta pronto", "chao", "chau", "chao chao", "eso es todo", "eso es todo por hoy", "nada mas",
         "no nada mas", "ya esta", "callate", "silencio", "basta", "basta ya", "stop", "termina", "descansa", "apagate",
         "desconectate", "duermete", "no gracias", "nada",
+        "dejalo", "cancela",
     ]
 
     /// "Vale, para, Alfred" o "gracias, eso es todo": solo cuenta si no se dice nada más.
@@ -94,6 +111,8 @@ public struct CommandParser {
         if let closing = Self.closing(words.map(\.key)) { return closing }
 
         if let search = parseSearch(words) { return search }
+        if Self.asksToWrite(words.map(\.key)) { return .cannotWrite }
+        if let order = parseOrder(words) { return order }
         if let reminder = parseReminder(words) { return reminder }
 
         let keys = words.map(\.key)
@@ -129,6 +148,8 @@ public struct CommandParser {
             return .weather(period ?? .today, city: city(in: words))
         }
         if isGeneral { return .question(text) }
+        if !isDefinition, let mail = Self.mailQuery(in: keys, isPersonal: isPersonal, isToday: period == .today) { return .mail(mail) }
+        if !isDefinition, Self.asksForChats(keys, isPersonal: isPersonal) { return .chats }
 
         let asksTasks = !set.isDisjoint(with: [
             "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes",
@@ -162,12 +183,38 @@ public struct CommandParser {
             && Set(keys).isDisjoint(with: ["me", "mi", "mis", "tengo", "debo", "estoy", "hoy", "manana"])
     }
 
+    private static let vocabulary: Set = [
+        "que", "cual", "cuales", "cuantos", "cuantas", "como", "tengo", "tenemos", "hay", "mi", "mis", "me", "dime", "leeme", "ensename", "dame", "ver", "son",
+        "el", "la", "los", "las", "lo", "de", "del", "al", "para", "por", "en", "a", "y", "un", "una", "algun", "alguna", "algo", "todo", "todas", "todos",
+        "hoy", "manana", "pasado", "semana", "dia", "tarde", "noche", "esta", "este", "proximo", "ahora", "favor", "alfred", "oye", "hola",
+        "tarea", "tareas", "recordatorio", "recordatorios", "pendiente", "pendientes", "evento", "eventos", "cita", "citas", "reunion", "reuniones",
+        "calendario", "importante", "importantes", "agenda", "resumen", "planes", "hacer", "lista", "libre", "estoy",
+        "clima", "tiempo", "hace", "hara", "va", "llover", "llueve", "llovera", "lluvia", "frio", "calor", "sol", "viento", "temperatura", "grados", "paraguas",
+    ]
+
+    /// Si las reglas no dejan duda de lo que se pide. Si la dejan, conviene que decida el modelo del dispositivo, si lo hay:
+    /// "tengo médico mañana a las once" no pregunta por la agenda.
+    public func isCertain(_ command: Command, for text: String) -> Bool {
+        switch command {
+        case .question: return Self.isClearQuestion(text)
+        case .edit(let query, _): return query.isSure || query.isLast
+        case .createReminder(let title, _, _): return title.isEmpty || ReminderPhrases.asks(Self.words(in: text))
+        case .tasks, .events, .summary, .weather:
+            let words = Self.words(in: text)
+            let city = Set(Self.words(in: self.city(in: words) ?? "").map(\.key))
+            return words.allSatisfy { Self.vocabulary.contains($0.key) || Self.weekdays[$0.key] != nil || city.contains($0.key) }
+        default: return true
+        }
+    }
+
     /// Si a la frase le falta el final: acaba en "que" o "para", o pide un recordatorio sin decir de qué.
     public static func seemsUnfinished(_ text: String) -> Bool {
         let keys = words(in: text).map(\.key)
         guard keys.count > 1 || keys.first != "para", let last = keys.last else { return false }
         let links: Set = ["que", "de", "del", "para", "a", "al", "el", "la", "las", "los", "un", "una", "y", "en", "con", "por", "mi", "su", "o"]
         if links.contains(last) { return true }
+        // "Cuando diga modo trabajo...": falta qué hacer.
+        if case .order(_, "") = Lessons().request(in: text) { return true }
         if case .createReminder(let title, _, _) = CommandParser().parse(text) { return title.isEmpty }
         return false
     }
@@ -326,10 +373,10 @@ public struct CommandParser {
         "veintinueve": 29, "treinta": 30, "cuarenta": 40, "cincuenta": 50, "primero": 1, "uno": 1,
     ]
 
-    private static func number(_ key: String) -> Int? { Int(key) ?? numbers[key] }
+    static func number(_ key: String) -> Int? { Int(key) ?? numbers[key] }
 
     /// Saca la fecha y la hora de la frase y deja en `words` solo el título.
-    private func extractDate(from words: inout [Word], defaultDay: Int? = nil) -> (date: Date?, hasTime: Bool) {
+    func extractDate(from words: inout [Word], defaultDay: Int? = nil) -> (date: Date?, hasTime: Bool) {
         if let date = extractDelay(from: &words) { return (date, true) }
 
         var time = extractTime(from: &words)
@@ -343,41 +390,7 @@ public struct CommandParser {
                 time = SpokenTime(hour: part.hour, minute: 0, isAmbiguous: false)
             }
         }
-        let calendarDay = extractCalendarDay(from: &words)
-        var day = calendarDay ?? defaultDay
-        var index = 0
-        while calendarDay == nil, index < words.count {
-            let keys = words.map(\.key)
-            let weekday = Self.weekdays[keys[index]]
-            var removed = index..<(index + 1)
-            if keys[index] == "hoy" {
-                day = 0
-            } else if Self.isTomorrow(keys, at: index) {
-                let isAfter = index > 0 && keys[index - 1] == "pasado"
-                day = isAfter ? 2 : 1
-                if isAfter { removed = (index - 1)..<(index + 1) }
-            } else if let weekday, index > 0, ["el", "este", "proximo"].contains(keys[index - 1]) {
-                // Un recordatorio para "el lunes" dicho en lunes es para el siguiente.
-                let days = offset(toWeekday: weekday)
-                day = days == 0 ? 7 : days
-                var start = index - 1
-                if keys[start] == "proximo", start > 0, keys[start - 1] == "el" { start -= 1 }
-                removed = start..<(index + 1)
-            } else if let weekday, index == 0 || index == keys.count - 1 {
-                // "Reunión con Ana, lunes"
-                let days = offset(toWeekday: weekday)
-                day = days == 0 ? 7 : days
-            } else {
-                index += 1
-                continue
-            }
-            // "para mañana", "para el lunes"
-            let start = removed.lowerBound
-            if start > 0, keys[start - 1] == "para" { removed = (start - 1)..<removed.upperBound }
-            words.removeSubrange(removed)
-            break
-        }
-
+        let day = extractCalendarDay(from: &words) ?? extractNamedDay(from: &words) ?? defaultDay
         guard time != nil || day != nil else { return (nil, false) }
         let today = calendar.startOfDay(for: now)
         let base = calendar.date(byAdding: .day, value: day ?? 0, to: today)!
@@ -403,12 +416,44 @@ public struct CommandParser {
         return (date, true)
     }
 
+    /// "hoy", "pasado mañana", "el lunes". Devuelve los días que faltan.
+    func extractNamedDay(from words: inout [Word]) -> Int? {
+        let keys = words.map(\.key)
+        for index in keys.indices {
+            let weekday = Self.weekdays[keys[index]]
+            var start = index
+            let day: Int
+            if keys[index] == "hoy" {
+                day = 0
+            } else if Self.isTomorrow(keys, at: index) {
+                let isAfter = index > 0 && keys[index - 1] == "pasado"
+                day = isAfter ? 2 : 1
+                if isAfter { start -= 1 }
+            } else if let weekday, index > 0, ["el", "este", "proximo"].contains(keys[index - 1]) {
+                // Un recordatorio para "el lunes" dicho en lunes es para el siguiente.
+                let days = offset(toWeekday: weekday)
+                day = days == 0 ? 7 : days
+                start -= 1
+                if keys[start] == "proximo", start > 0, keys[start - 1] == "el" { start -= 1 }
+            } else if let weekday, index == 0 || index == keys.count - 1 {
+                // "Reunión con Ana, lunes"
+                let days = offset(toWeekday: weekday)
+                day = days == 0 ? 7 : days
+            } else { continue }
+            // "para mañana", "para el lunes"
+            if start > 0, keys[start - 1] == "para" { start -= 1 }
+            words.removeSubrange(start...index)
+            return day
+        }
+        return nil
+    }
+
     private static let months = [
         "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
     ]
 
     /// "en tres días", "el 5 de enero", "el día 5". Devuelve los días que faltan.
-    private func extractCalendarDay(from words: inout [Word]) -> Int? {
+    func extractCalendarDay(from words: inout [Word]) -> Int? {
         let keys = words.map(\.key)
         let today = calendar.startOfDay(for: now)
         for index in keys.indices {
@@ -455,7 +500,7 @@ public struct CommandParser {
     private func soon(minutes: Int) -> Date { now.addingTimeInterval(Double(minutes) * 60) }
 
     /// "por la mañana" (9:00), "esta tarde" (17:00), "por la noche" (21:00), "al mediodía" (12:00)
-    private func extractDayPart(from words: inout [Word]) -> (hour: Int, isToday: Bool)? {
+    func extractDayPart(from words: inout [Word]) -> (hour: Int, isToday: Bool)? {
         let hours = ["manana": Self.dayPartHours[0], "tarde": Self.dayPartHours[1], "noche": Self.dayPartHours[2]]
         let keys = words.map(\.key)
         for index in keys.indices.dropFirst() {
@@ -483,7 +528,7 @@ public struct CommandParser {
     ]
 
     /// "en 10 minutos", "dentro de una hora", "en media hora", "en un rato"
-    private func extractDelay(from words: inout [Word]) -> Date? {
+    func extractDelay(from words: inout [Word]) -> Date? {
         let keys = words.map(\.key)
         for delay in Self.vagueDelays {
             let size = delay.phrase.count
@@ -512,10 +557,10 @@ public struct CommandParser {
         return nil
     }
 
-    private struct SpokenTime { var hour: Int; var minute: Int; var isAmbiguous: Bool }
+    struct SpokenTime { var hour: Int; var minute: Int; var isAmbiguous: Bool }
 
     /// "a las 5", "a las cinco y media", "a las 17:30", "a las 8 de la tarde", "a la 1 menos cuarto"
-    private func extractTime(from words: inout [Word]) -> SpokenTime? {
+    func extractTime(from words: inout [Word]) -> SpokenTime? {
         let keys = words.map(\.key)
         for start in keys.indices where keys[start] == "a" && start + 2 < keys.count {
             guard ["las", "la"].contains(keys[start + 1]) else { continue }

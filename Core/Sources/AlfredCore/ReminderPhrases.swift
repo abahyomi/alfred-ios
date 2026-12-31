@@ -52,6 +52,9 @@ enum ReminderPhrases {
         return errand + before
     }
 
+    /// Si lo pide con todas las letras: "recuérdame", y no "tengo que".
+    static func asks(_ words: [Word]) -> Bool { request(in: simplify(words).map(\.key)) != nil }
+
     /// Dónde está la petición: "recuérdame", "crea un recordatorio", "que no se me olvide".
     private static func request(in keys: [String]) -> Range<Int>? {
         for start in keys.indices {

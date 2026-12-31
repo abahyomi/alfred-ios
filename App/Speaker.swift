@@ -7,6 +7,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     var onMouth: (MouthShape) -> Void = { _ in }
     var onFinish: () -> Void = {}
 
+    /// Con el micrófono abierto para escuchar en segundo plano, hablar no puede cerrarlo.
+    var keepsMicrophone = false
+
     private let synthesizer = AVSpeechSynthesizer()
     private var current: AVSpeechUtterance?
     private var player: AVAudioPlayer?
@@ -20,9 +23,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     func speak(_ text: String) {
         stop()
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-        try? audio.setActive(true)
+        if keepsMicrophone {
+            try? SpeechListener.shareSound(ducking: true)
+        } else {
+            let audio = AVAudioSession.sharedInstance()
+            try? audio.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try? audio.setActive(true)
+        }
 
         switch Self.choice {
         case .alfred(let number):
@@ -48,7 +55,11 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private func finished() {
         mouthMovement?.cancel()
         onMouth(.closed)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if keepsMicrophone {
+            try? SpeechListener.shareSound(ducking: false)
+        } else {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         onFinish()
     }
 

@@ -34,6 +34,21 @@ test('entiende las mismas frases que la app de iPhone', () => {
   equal(parse('Buenos días, ¿qué tareas tengo hoy?'), { type: 'tasks', period: 0 });
 });
 
+/** En phrases.json solo está lo que no es vacío, con las fechas como día de diciembre, hora y minuto. */
+const defaults = {
+  createEvent: { title: '', start: null, hasTime: false, minutes: null }, createAlarm: { title: '', at: null, days: [] }, alarms: {},
+  change: { kind: null, title: '', day: null, minute: null, when: null, shift: null, newTitle: null, isAll: false, isPronoun: false, isSure: false },
+  createReminder: { title: '', due: null, hasTime: false },
+};
+
+test('entiende los eventos, las alarmas y los cambios', () => {
+  for (const [text, short] of phrases.orders) {
+    const expected = { ...defaults[short.type], ...short };
+    for (const key of ['start', 'at', 'due']) if (expected[key]) expected[key] = date(...expected[key]);
+    equal(parse(text), expected, text);
+  }
+});
+
 test('empieza y termina la conversación', () => {
   for (const text of ['Para', 'vale, para', 'Alfred, para', 'deja de escuchar por favor', 'Gracias, eso es todo', 'Adiós Alfred', 'nada más',
     'Chao', 'chao Alfred', 'vale, chao']) equal(parse(text).type, 'stop', text);

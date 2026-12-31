@@ -1,6 +1,7 @@
 import AlfredCore
 import CoreLocation
 import Foundation
+import UIKit
 
 /// Clima de Open-Meteo: gratuito y sin clave para uso personal.
 @MainActor
@@ -45,6 +46,8 @@ private final class Locator: NSObject, CLLocationManagerDelegate {
 
     func current() async throws -> CLLocation {
         if let recent = manager.location, recent.timestamp.timeIntervalSinceNow > -900 { return recent }
+        // En segundo plano, iOS no dice dónde está el dispositivo: vale el último sitio conocido.
+        if UIApplication.shared.applicationState == .background, let last = manager.location ?? Self.saved { return last }
         finish(.failure(CancellationError()))
         return try await withCheckedThrowingContinuation { continuation in
             waiting = continuation
@@ -54,6 +57,13 @@ private final class Locator: NSObject, CLLocationManagerDelegate {
                 requestIfAllowed()
             }
         }
+    }
+
+    private nonisolated static let savedKey = "lastPlace"
+
+    private static var saved: CLLocation? {
+        guard let place = UserDefaults.standard.array(forKey: savedKey) as? [Double], place.count == 2 else { return nil }
+        return CLLocation(latitude: place[0], longitude: place[1])
     }
 
     private func requestIfAllowed() {
@@ -79,6 +89,7 @@ private final class Locator: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
+        UserDefaults.standard.set([location.coordinate.latitude, location.coordinate.longitude], forKey: Self.savedKey)
         MainActor.assumeIsolated { finish(.success(location)) }
     }
 

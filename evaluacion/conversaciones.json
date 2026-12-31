@@ -1,0 +1,20 @@
+[
+  { "said": "Al final no ceno con Ana", "kind": "change", "context": "Alfred: Hecho. Te recordaré «Recoger a la niña» mañana a las 17:00.\nPersona: ¿Voy muy liado mañana?\nAlfred: Tienes un evento para mañana: Cena con Ana a las 21:00. Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "Lo de Ana ya no va a poder ser", "kind": "change", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes un evento para mañana: Cena con Ana a las 21:00." },
+  { "said": "Mejor a las diez", "kind": "change", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes un evento para mañana: Cena con Ana a las 21:00." },
+  { "said": "Uf, esa la hice esta mañana", "kind": "change", "context": "Persona: ¿Qué me queda por hacer?\nAlfred: Tienes una tarea para hoy: Sacar la basura a las 20:00." },
+  { "said": "¿Y el sábado?", "kind": "weather", "context": "Persona: ¿Va a llover mañana?\nAlfred: Mañana en Telde no se espera lluvia. Máxima de 23 grados y mínima de 17." },
+  { "said": "¿Y el sábado?", "kind": "summary", "context": "Persona: ¿Tengo algo el viernes?\nAlfred: Tienes un evento para el viernes: Dentista a las 10:00." },
+  { "said": "¿Y quién lo escribió?", "kind": "question", "context": "Persona: ¿De qué va el Quijote?\nAlfred: Es la historia de un hidalgo que se vuelve loco leyendo libros de caballerías." },
+  { "said": "¿Me da tiempo a pasar por el súper antes?", "kind": "advice", "context": "Persona: ¿Qué tengo hoy?\nAlfred: Tienes un evento para hoy: Reunión con el banco a las 13:00." },
+  { "said": "Pues vaya rollo", "kind": "chat", "context": "Persona: ¿Qué tengo hoy?\nAlfred: Tienes 5 tareas para hoy y dos reuniones por la tarde." },
+  { "said": "Pega un silbido mañana a las cinco para recoger a la niña", "kind": "createReminder", "context": "Persona: Pon una alarma en un minuto\nAlfred: Hecho. Alarma puesta para hoy a las 21:13. Sonará en este ordenador, si está encendido." },
+  { "said": "Hoy ha sido un día horrible", "kind": "chat", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "Menuda semana llevo", "kind": "chat", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "Estoy molido", "kind": "chat", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "He dormido fatal", "kind": "chat", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "Me ha ido genial la entrevista", "kind": "chat", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "¿Me da tiempo a comer con Luis antes?", "kind": "advice", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "Organízame la tarde", "kind": "advice", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." },
+  { "said": "¿Qué día me viene mejor para ir al taller?", "kind": "advice", "context": "Persona: ¿Voy muy liado mañana?\nAlfred: Tienes una tarea para mañana: Recoger a la niña a las 17:00." }
+]

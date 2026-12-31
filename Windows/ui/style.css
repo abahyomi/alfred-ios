@@ -34,6 +34,8 @@ input:not([type=checkbox]) { min-width: 0; flex: 1; padding: 9px 13px; border: 1
 .from.person { align-self: flex-end; }
 #form, dialog form { display: flex; gap: 8px; align-items: center; }
 #form { padding: 14px 16px; }
+dialog #mail-form { flex-wrap: wrap; }
+#mail-form input { flex-basis: 100%; }
 
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 24px 28px; }
 main > header { width: calc(100% + 24px); display: flex; gap: 4px; padding-top: 10px; }
@@ -47,6 +49,9 @@ main > header span { flex: 1; }
 .chat-open #caption, .chat-open #suggestions { display: none; }
 #suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 #suggestions button { padding: 8px 14px; border-radius: 10px; background: var(--bubble); color: var(--accent); }
+#alarm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; padding: 14px 18px; border-radius: 16px; background: var(--bubble); font-size: 20px; }
+#alarm button { padding: 9px 18px; border-radius: 10px; font-size: 16px; color: #fff; background: #d92638; }
+#alarm #alarm-snooze { background: light-dark(#0a6ee6, #1668dc); }
 #status { color: var(--soft); text-align: center; margin: 16px 0; min-height: 1.4em; }
 #buttons { display: flex; gap: 28px; }
 .round { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: light-dark(#0a6ee6, #1668dc); }
