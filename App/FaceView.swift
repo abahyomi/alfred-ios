@@ -9,6 +9,7 @@ struct FaceView: View {
     let mouth: MouthShape
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
     @State private var pose = FacePose.resting[0]
     @State private var isBlinking = false
 
@@ -23,8 +24,8 @@ struct FaceView: View {
             .frame(width: space.size.width, height: space.size.height)
         }
         .contentShape(Rectangle())
-        .task(id: mode) { await gesture() }
-        .task { await blink() }
+        .task(id: "\(mode) \(isHidden)") { if !isHidden { await gesture() } }
+        .task(id: isHidden) { if !isHidden { await blink() } }
         .accessibilityElement()
         .accessibilityIdentifier("cara")
         .accessibilityLabel("Cara de Alfred")
@@ -32,7 +33,11 @@ struct FaceView: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// En segundo plano nadie la ve, y moverla no deja a Alfred atender a tiempo lo que iOS le pide desde un aviso.
+    private var isHidden: Bool { phase == .background }
+
     private var isStill: Bool {
+        if isHidden { return true }
         #if DEBUG
         // Las pruebas esperan a que la pantalla se quede quieta antes de tocarla.
         if ProcessInfo.processInfo.environment["SIN_MOVIMIENTO"] != nil { return true }
