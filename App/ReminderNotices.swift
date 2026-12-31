@@ -70,6 +70,16 @@ final class ReminderNotices: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Los que se pospusieron desde el aviso y en Recordatorios siguen con la hora ya pasada, porque iOS durmió a Alfred antes de cambiarla.
+    func postponed(among reminders: [AlfredReminder]) async -> [(identifier: String, date: Date)] {
+        let known = await pending()
+        return reminders.filter { $0.due <= Date() }.compactMap { reminder in
+            guard let date = known.first(where: { $0.identifier == reminder.identifier })?.content.userInfo[Self.dateKey] as? Double,
+                  date > Date().timeIntervalSince1970 else { return nil }
+            return (reminder.identifier, Date(timeIntervalSince1970: date))
+        }
+    }
+
     private static let dateKey = "due"
 
     /// Contesta a lo que se ha escrito en un aviso.

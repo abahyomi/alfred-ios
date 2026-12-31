@@ -165,7 +165,9 @@ final class Assistant {
     /// Pone al día los avisos con lo que iCloud haya traído de los otros dispositivos.
     func updateNotices() async {
         await exchangeMemory()
-        await notices.update(with: await agenda.alfredReminders())
+        let reminders = await agenda.alfredReminders()
+        for late in await notices.postponed(among: reminders) { try? agenda.changeReminder(late.identifier, due: late.date) }
+        await notices.update(with: reminders)
         notices.cancel(agenda.finished(among: await notices.pending().map(\.identifier) + notices.delivered()))
         await planner.updateAlarms()
     }

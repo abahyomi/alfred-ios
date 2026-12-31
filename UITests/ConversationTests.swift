@@ -194,13 +194,13 @@ final class ConversationTests: XCTestCase {
         later.tap()
         let tapped = Date()
         // iOS tiene que despertar a Alfred: si se abre antes de que acabe, se queda sin posponer.
-        // Cuando acaba, iOS lo duerme; en un simulador lento puede tardar más de un minuto.
         sleep(25)
-        while app.state == .runningBackground, Date().timeIntervalSince(tapped) < 180 { sleep(5) }
-        capture("15-despues-\(app.state.rawValue)-\(Int(Date().timeIntervalSince(tapped)))s")
+        capture("15-despues")
         launch(hearing: "")
         let time = DateFormatter()
         time.dateFormat = "HH:mm"
+        // Si iOS no le dejó cambiar la hora entonces, la cambia al abrirse.
+        sleep(5)
         let times = [0, 60].map { time.string(from: tapped + 3600 + $0) }.joined(separator: "|")
         ask("Borra el recordatorio de sacar la pizza", expecting: "¿Borro el recordatorio «Sacar la pizza», (hoy|mañana) a las (\(times))")
         ask("sí", expecting: "He borrado")

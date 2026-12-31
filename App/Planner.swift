@@ -325,18 +325,22 @@ final class Planner {
     /// Hace lo que se contesta a un aviso. Devuelve lo que hay que decir, o nil si no hace falta.
     func answerNotice(_ response: ReminderNotices.Response, id: String, title: String) async -> String? {
         let item = Item(id: id, kind: .reminder, title: title, date: nil, hasTime: true)
-        // iOS puede acabar de despertar a Alfred: hasta que no lee los recordatorios una vez, puede no encontrar este.
+        // Lo primero es volver a avisar: recién despertado, leer Recordatorios puede tardar más de lo que iOS deja a Alfred despierto.
+        var later: Date?
+        if case .later(let seconds) = response {
+            let date = Date(timeIntervalSinceNow: seconds)
+            _ = await notices.schedule(id, title: title, at: date)
+            later = date
+        }
+        // Hasta que no lee los recordatorios una vez, puede no encontrar este.
         _ = await agenda.alfredReminders()
         do {
             switch response {
             case .done:
                 try agenda.changeReminder(id, isDone: true)
                 return nil
-            case .later(let seconds):
-                let date = Date(timeIntervalSinceNow: seconds)
-                // Lo primero es volver a avisar, aunque luego no se pueda cambiar la hora en Recordatorios.
-                _ = await notices.schedule(id, title: title, at: date)
-                try agenda.changeReminder(id, due: date)
+            case .later:
+                if let later { try agenda.changeReminder(id, due: later) }
                 return nil
             case .text(let text):
                 let words = text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }

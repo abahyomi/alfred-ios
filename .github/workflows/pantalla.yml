@@ -84,7 +84,7 @@ jobs:
           echo "::error::$(grep -v '^$' salida.txt | tail -15 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
       # Con las capturas va lo que iOS cuenta de Alfred: si se cerró solo o si no llegó a despertarlo.
       - name: Recoger el registro
-        if: failure()
+        if: failure() || inputs.prueba
         run: |
           mkdir -p registro
           cp ~/Library/Logs/DiagnosticReports/Alfred* registro/ || true
