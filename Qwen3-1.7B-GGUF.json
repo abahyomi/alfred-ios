@@ -1,0 +1,3410 @@
+{
+ "summary": "Qwen3-1.7B-GGUF: frases 139/148 (solo reglas 87), mediana 1.7 s, peor 2.7 s; nuevas 56/77 (solo reglas 19), mediana 1.8 s, peor 3.1 s; conversaciones 15/18 (solo reglas 1), mediana 2.9 s, peor 3.8 s; al abrir 35 s; 2989 MB de memoria",
+ "rows": [
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Qué compromisos tengo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "compromisos",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Tengo alguna quedada mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "find",
+   "actions": [
+    {
+     "intent": "find",
+     "what": "quedada",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿He quedado con alguien el viernes?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "¿He quedado con alguien el viernes?",
+     "when": "el viernes",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Tengo algún compromiso esta semana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "",
+     "when": "esta semana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "Enséñame el calendario",
+   "ok": true,
+   "isCertain": true,
+   "types": "events",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Qué actividades tengo mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "actividades mañana",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Con quién he quedado hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "Léeme las citas de mañana",
+   "ok": true,
+   "isCertain": true,
+   "types": "events",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "events",
+   "phrase": "¿Hay alguna reunión hoy?",
+   "ok": true,
+   "isCertain": true,
+   "types": "events",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué me falta por hacer?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "qué me falta por hacer",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué quehaceres tengo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "quehaceres",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué cosas tengo pendientes?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "¿Qué cosas tengo pendientes?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué me queda por hacer?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "qué me queda por hacer",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué recados tengo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "recados",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "Dime los deberes de hoy",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "deberes de hoy",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué tengo por hacer mañana?",
+   "ok": true,
+   "isCertain": true,
+   "types": "tasks",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "Léeme la lista de tareas",
+   "ok": true,
+   "isCertain": true,
+   "types": "tasks",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué faena tengo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "¿Qué faena tengo hoy?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué cosas hay que hacer hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "qué cosas hay que hacer hoy",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "tasks",
+   "phrase": "¿Qué debo hacer hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "qué debo hacer hoy",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Cómo se presenta el día?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué me espera hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Cómo viene el día?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Cómo tengo el día?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué hay para hoy?",
+   "ok": true,
+   "isCertain": true,
+   "types": "summary",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Tengo algo mañana?",
+   "ok": true,
+   "isCertain": true,
+   "types": "summary",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué plan tengo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "Ponme al día",
+   "ok": false,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "Ponme al día",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué hay hoy?",
+   "ok": true,
+   "isCertain": true,
+   "types": "summary",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Cómo tengo la mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "la mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué tal tengo la semana?",
+   "ok": false,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Qué me toca mañana en la agenda?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "qué me toca mañana en la agenda",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Tengo algo que hacer el sábado?",
+   "ok": true,
+   "isCertain": true,
+   "types": "tasks",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Tengo el viernes libre?",
+   "ok": true,
+   "isCertain": true,
+   "types": "summary",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "summary",
+   "phrase": "¿Cómo pinta mi semana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hace bueno?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hace malo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Qué día hace?",
+   "ok": false,
+   "isCertain": false,
+   "types": "date",
+   "actions": [
+    {
+     "intent": "date",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Cómo está el día fuera?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": "fuera"
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Está lloviendo?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Me llevo paraguas?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "paraguas",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Me abrigo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "abrigo hoy",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Qué ropa me pongo hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "ropa",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "Dime la previsión de mañana",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hará sol mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hace fresco?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Va a hacer viento mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hay tormenta?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Habrá nubes mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "Dame el parte meteorológico",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "parte meteorológico",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Qué temperatura hay?",
+   "ok": true,
+   "isCertain": true,
+   "types": "weather",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "weather",
+   "phrase": "¿Hace mucho calor en Telde?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": "Telde"
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "¿Tengo algún email?",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "Mira mi bandeja de entrada",
+   "ok": false,
+   "isCertain": false,
+   "types": "fact",
+   "actions": [
+    {
+     "intent": "tellsFact",
+     "what": "Mira mi bandeja de entrada",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "¿Me ha escrito alguien al correo?",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "Léeme los mails",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "¿Tengo correo nuevo?",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "¿Me ha llegado algún correo?",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "mail",
+   "phrase": "Revisa mi correo",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "chats",
+   "phrase": "Léeme los guasaps",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "chats",
+   "phrase": "¿Tengo wasaps?",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "chats",
+   "phrase": "¿Me han escrito por WhatsApp?",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "chats",
+   "phrase": "¿Tengo mensajes nuevos?",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "chats",
+   "phrase": "Léeme los mensajes",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "alarms",
+   "phrase": "¿A qué hora tengo el despertador?",
+   "ok": true,
+   "isCertain": false,
+   "types": "alarms",
+   "actions": [
+    {
+     "intent": "alarms",
+     "what": "",
+     "when": "a las ocho",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "alarms",
+   "phrase": "¿Tengo puesta la alarma?",
+   "ok": true,
+   "isCertain": false,
+   "types": "alarms",
+   "actions": [
+    {
+     "intent": "alarms",
+     "what": "puesta la alarma",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "alarms",
+   "phrase": "¿Qué despertadores tengo?",
+   "ok": true,
+   "isCertain": false,
+   "types": "alarms",
+   "actions": [
+    {
+     "intent": "alarms",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "alarms",
+   "phrase": "Dime las alarmas",
+   "ok": true,
+   "isCertain": true,
+   "types": "alarms",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Despiértame a las siete",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Pon el despertador a las 7",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Ponme la alarma a las 8 de la mañana",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Programa una alarma para mañana a las 6",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Levántame a las siete y media",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createAlarm",
+   "phrase": "Quiero despertarme a las 7",
+   "ok": true,
+   "isCertain": true,
+   "types": "createAlarm",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Hazme acordar de sacar la basura a las nueve",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "sacar la basura",
+     "when": "a las nueve",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Acuérdame de llamar a Luis",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Que no se me pase llamar a Luis",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "llamar a Luis",
+     "when": "esta tarde",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "No me dejes olvidar las pastillas a las ocho",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Ponme un recordatorio de comprar leche",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Apúntame que tengo que comprar pan",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Tengo que comprar pan mañana",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "comprar pan",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Recuérdame lo del seguro el lunes",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Avísame a las seis para sacar el pollo",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Échame un aviso a las seis para la lavadora",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "la lavadora",
+     "when": "a las seis",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Dame un toque a las cinco para salir",
+   "ok": true,
+   "isCertain": true,
+   "types": "createReminder",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Méteme en la lista comprar huevos",
+   "ok": false,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "comprar huevos",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createReminder",
+   "phrase": "Pégame un aviso mañana para ir al banco",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "ir al banco",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "He quedado con Ana mañana a las cinco",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "Ana",
+     "when": "mañana a las cinco",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Apunta en el calendario cena con Luis el viernes a las nueve",
+   "ok": true,
+   "isCertain": true,
+   "types": "createEvent",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Méteme en la agenda dentista el lunes a las diez",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "dentista",
+     "when": "lunes a las diez",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Tengo médico mañana a las once",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "médico",
+     "when": "mañana a las once",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Agéndame una reunión mañana a las 10",
+   "ok": true,
+   "isCertain": true,
+   "types": "createEvent",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Reserva mañana a las 5 para el gimnasio",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "reservar el gimnasio",
+     "when": "mañana a las 5",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "createEvent",
+   "phrase": "Pon en mi calendario gimnasio mañana a las siete",
+   "ok": true,
+   "isCertain": true,
+   "types": "createEvent",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Quita la alarma",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Anula la cita del dentista",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Aplaza la reunión a las seis",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Retrasa la cita del dentista una hora",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Elimina el recordatorio de comprar pan",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Suprime la reunión de mañana",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "delete",
+     "what": "reunión de mañana",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Ya he comprado el pan",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "complete",
+     "what": "comprar el pan",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Táchame lo de comprar pan",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "delete",
+     "what": "comprar pan",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Desactiva la alarma",
+   "ok": true,
+   "isCertain": true,
+   "types": "change",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "change",
+   "phrase": "Mueve la reunión al jueves",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "change",
+     "what": "reunión",
+     "when": "jueves",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "¿Qué hora tenemos?",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "¿Me dices la hora?",
+   "ok": true,
+   "isCertain": true,
+   "types": "time",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "Hora",
+   "ok": true,
+   "isCertain": true,
+   "types": "time",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "¿Tienes hora?",
+   "ok": true,
+   "isCertain": true,
+   "types": "time",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "¿Sabes qué hora es?",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "Dime la hora, por favor",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "time",
+   "phrase": "¿Qué hora es ya?",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "ya",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿A qué estamos hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "date",
+   "actions": [
+    {
+     "intent": "date",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿Qué fecha es?",
+   "ok": true,
+   "isCertain": true,
+   "types": "date",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿A cuánto estamos?",
+   "ok": false,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿En qué día estamos?",
+   "ok": true,
+   "isCertain": true,
+   "types": "date",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿Qué día de la semana es?",
+   "ok": true,
+   "isCertain": false,
+   "types": "date",
+   "actions": [
+    {
+     "intent": "date",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "date",
+   "phrase": "¿Qué día es?",
+   "ok": true,
+   "isCertain": true,
+   "types": "date",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "help",
+   "phrase": "¿Para qué sirves?",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "¿Para qué sirves?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "help",
+   "phrase": "¿Qué cosas haces?",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "¿Qué cosas haces?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "help",
+   "phrase": "¿En qué me puedes ayudar?",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "help",
+   "phrase": "¿Qué sabes hacer?",
+   "ok": true,
+   "isCertain": true,
+   "types": "help",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "help",
+   "phrase": "Ayúdame",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Ya puedes descansar",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Ya no te necesito",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Déjalo ya",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Hemos terminado",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Puedes irte",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "stop",
+   "phrase": "Ya está, gracias",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Quién inventó el calendario?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué es un compromiso?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué temperatura tiene el Sol?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué temperatura tiene el Sol?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Cómo se hace el pan?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Cómo se hace el pan?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Cuál es el mejor plan de pensiones?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué actividades hay en Las Palmas?",
+   "ok": false,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "actividades en Las Palmas",
+     "when": "",
+     "city": "Las Palmas"
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué es una quedada?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué ropa llevaban los romanos?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué ropa llevaban los romanos?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Cómo se forma una tormenta?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Cómo se forma una tormenta?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Quién escribió El correo del zar?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Por qué hace viento?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿por qué hace viento?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "Cuéntame algo de Canarias",
+   "ok": false,
+   "isCertain": false,
+   "types": "fact",
+   "actions": [
+    {
+     "intent": "tellsFact",
+     "what": "Canarias",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué día se descubrió América?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué día se descubrió América?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "Háblame del despertador",
+   "ok": false,
+   "isCertain": false,
+   "types": "alarms",
+   "actions": [
+    {
+     "intent": "alarms",
+     "what": "despertador",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Cuánto cuesta un paraguas?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué deberes tiene un ciudadano?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué deberes tiene un ciudadano?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Cómo está el Real Madrid?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Cómo está el Real Madrid?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Hay vida en Marte?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Hay vida en Marte?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Qué hay en Marte?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué hay en Marte?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "frases",
+   "kind": "question",
+   "phrase": "¿Quién ha ganado hoy?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Quién ha ganado hoy?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "events",
+   "phrase": "¿Con quién ceno el sábado?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "ceno",
+     "when": "el sábado",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "events",
+   "phrase": "¿Qué tengo en el calendario pasado mañana?",
+   "ok": true,
+   "isCertain": true,
+   "types": "events",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "events",
+   "phrase": "¿Me toca ver a alguien esta semana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "ver a alguien",
+     "when": "esta semana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "tasks",
+   "phrase": "¿Qué me queda en la lista?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "qué me queda en la lista",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "tasks",
+   "phrase": "¿Hay algo que se me esté olvidando?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "tasks",
+   "phrase": "¿Qué gestiones tengo que hacer?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "gestiones",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "summary",
+   "phrase": "Cuéntame mi jornada",
+   "ok": false,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "mi jornada",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "summary",
+   "phrase": "¿Voy muy liado mañana?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "summary",
+   "phrase": "¿Estoy ocupado el jueves?",
+   "ok": true,
+   "isCertain": false,
+   "types": "tasks",
+   "actions": [
+    {
+     "intent": "tasks",
+     "what": "",
+     "when": "jueves",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "summary",
+   "phrase": "Hazme un repaso del día",
+   "ok": false,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "repaso del día",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "weather",
+   "phrase": "¿Me pongo manga corta?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "manga corta",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "weather",
+   "phrase": "¿Tiendo la ropa o va a llover?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": "mi ciudad"
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "weather",
+   "phrase": "¿Va a refrescar esta noche?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "esta noche",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "weather",
+   "phrase": "¿Cómo está la calle?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "",
+     "city": "la calle"
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "weather",
+   "phrase": "¿Hará bochorno mañana en Sevilla?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "mañana",
+     "city": "Sevilla"
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "mail",
+   "phrase": "¿Hay algo nuevo en la bandeja?",
+   "ok": false,
+   "isCertain": false,
+   "types": "find",
+   "actions": [
+    {
+     "intent": "find",
+     "what": "bandeja",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "mail",
+   "phrase": "¿Me ha contestado alguien al email?",
+   "ok": true,
+   "isCertain": true,
+   "types": "mail",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "mail",
+   "phrase": "Échale un ojo al Gmail",
+   "ok": true,
+   "isCertain": false,
+   "types": "mail",
+   "actions": [
+    {
+     "intent": "mail",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chats",
+   "phrase": "¿Quién me ha hablado?",
+   "ok": false,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chats",
+   "phrase": "Léeme lo que me han puesto por el WhatsApp",
+   "ok": true,
+   "isCertain": true,
+   "types": "chats",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "chats",
+   "phrase": "¿Tengo algún mensajito?",
+   "ok": false,
+   "isCertain": false,
+   "types": "mail",
+   "actions": [
+    {
+     "intent": "mail",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "alarms",
+   "phrase": "¿A qué hora me despierto mañana?",
+   "ok": false,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "¿A qué hora me despierto mañana?",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "alarms",
+   "phrase": "¿Me has puesto el despertador?",
+   "ok": false,
+   "isCertain": false,
+   "types": "createAlarm",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "despertador",
+     "when": "¿Me has puesto el despertador?",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createAlarm",
+   "phrase": "Mañana tengo que madrugar, levántame a las seis",
+   "ok": true,
+   "isCertain": false,
+   "types": "createAlarm",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "levantarme a las seis",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createAlarm",
+   "phrase": "Que suene el despertador a las ocho menos cuarto",
+   "ok": true,
+   "isCertain": false,
+   "types": "createAlarm",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "suene el despertador a las ocho menos cuarto",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createAlarm",
+   "phrase": "Sácame de la cama a las nueve",
+   "ok": false,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "sácame de la cama a las nueve",
+     "when": "a las nueve",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Que no se me vaya la olla con lo del banco el martes",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "no se me vaya la olla con lo del banco",
+     "when": "el martes",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Me hace falta comprar pilas",
+   "ok": false,
+   "isCertain": false,
+   "types": "unable",
+   "actions": [
+    {
+     "intent": "impossible",
+     "what": "comprar pilas",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Pega un silbido a las cinco para recoger a la niña",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "recoger a la niña",
+     "when": "a las cinco",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Tengo pendiente llamar al fontanero mañana",
+   "ok": false,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "llamar al fontanero",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Ayúdame a acordarme de pagar la luz el día tres",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "pagar la luz",
+     "when": "el día tres",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createReminder",
+   "phrase": "Mañana sin falta hay que pasar la ITV",
+   "ok": false,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "ITV",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createEvent",
+   "phrase": "El sábado como con mis suegros a las dos",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "como con mis suegros",
+     "when": "El sábado a las dos",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createEvent",
+   "phrase": "Tengo cita en el banco el jueves a las doce",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "cita en el banco",
+     "when": "el jueves a las doce",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createEvent",
+   "phrase": "Voy al cine con Marta el viernes a las ocho",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "Voy al cine con Marta",
+     "when": "el viernes a las ocho",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "createEvent",
+   "phrase": "Mañana a las nueve me reúno con el jefe",
+   "ok": true,
+   "isCertain": false,
+   "types": "createEvent",
+   "actions": [
+    {
+     "intent": "newEvent",
+     "what": "reunión con el jefe",
+     "when": "mañana a las nueve",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Lo del jefe se pasa a las once",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "change",
+     "what": "Lo del jefe",
+     "when": "a las once",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Ya no quedo con Marta",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "delete",
+     "what": "quedó con Marta",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Olvídate de lo del banco",
+   "ok": false,
+   "isCertain": true,
+   "types": "fact",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Lo de pagar la luz ya está",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "complete",
+     "what": "pagar la luz",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Pásame la cena al domingo",
+   "ok": false,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "change",
+   "phrase": "Que mañana no suene el despertador",
+   "ok": false,
+   "isCertain": false,
+   "types": "createAlarm",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "no suene el despertador",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "time",
+   "phrase": "¿Qué hora llevas?",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "time",
+   "phrase": "¿Es muy tarde ya?",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "¿Es muy tarde ya?",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "time",
+   "phrase": "Mírame la hora",
+   "ok": true,
+   "isCertain": false,
+   "types": "time",
+   "actions": [
+    {
+     "intent": "time",
+     "what": "",
+     "when": "la hora",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "date",
+   "phrase": "¿Hoy qué es, martes?",
+   "ok": true,
+   "isCertain": false,
+   "types": "date",
+   "actions": [
+    {
+     "intent": "date",
+     "what": "Hoy qué es, martes",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "date",
+   "phrase": "¿Qué día del mes es?",
+   "ok": true,
+   "isCertain": false,
+   "types": "date",
+   "actions": [
+    {
+     "intent": "date",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "help",
+   "phrase": "¿Qué más puedes hacer por mí?",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "help",
+   "phrase": "¿Cómo funcionas?",
+   "ok": true,
+   "isCertain": false,
+   "types": "help",
+   "actions": [
+    {
+     "intent": "help",
+     "what": "¿Cómo funcionas?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "stop",
+   "phrase": "Venga, hasta luego",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "stop",
+   "phrase": "No necesito nada más",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "stop",
+   "phrase": "Cállate un rato",
+   "ok": true,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "stop",
+   "phrase": "Eso es todo",
+   "ok": true,
+   "isCertain": true,
+   "types": "stop",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Cuánto mide el Teide?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Cómo se quita una mancha de vino?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Cómo se quita una mancha de vino?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Qué significa procrastinar?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué significa procrastinar?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "Explícame qué es una hipoteca",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "qué es una hipoteca",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿A qué distancia está la Luna?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿A qué distancia está la Luna?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Qué se celebra el doce de octubre?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Qué se celebra el doce de octubre?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Quién juega esta noche la Champions?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "question",
+   "phrase": "¿Cuántas calorías tiene un plátano?",
+   "ok": true,
+   "isCertain": true,
+   "types": "question",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "Me aburro",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "Cuéntame un chiste",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "chiste",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "Hoy ha sido un día horrible",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "Escríbeme un mensaje de cumpleaños para mi primo",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "escríbeme un mensaje de cumpleaños para mi primo",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "¿Cómo se dice buenos días en alemán?",
+   "ok": false,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Cómo se dice buenos días en alemán?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "chat",
+   "phrase": "¿Tú qué opinas del fútbol?",
+   "ok": false,
+   "isCertain": false,
+   "types": "advice",
+   "actions": [
+    {
+     "intent": "advice",
+     "what": "¿Tú qué opinas del fútbol?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "advice",
+   "phrase": "¿Llego a hacer la compra antes de la cita?",
+   "ok": true,
+   "isCertain": false,
+   "types": "advice",
+   "actions": [
+    {
+     "intent": "advice",
+     "what": "",
+     "when": "antes de la cita",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "advice",
+   "phrase": "¿Qué hago primero hoy?",
+   "ok": false,
+   "isCertain": false,
+   "types": "summary",
+   "actions": [
+    {
+     "intent": "agenda",
+     "what": "",
+     "when": "hoy",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "advice",
+   "phrase": "¿Cuándo me viene mejor ir al gimnasio esta semana?",
+   "ok": false,
+   "isCertain": false,
+   "types": "find",
+   "actions": [
+    {
+     "intent": "find",
+     "what": "gimnasio",
+     "when": "esta semana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "unable",
+   "phrase": "Enciende la luz del salón",
+   "ok": false,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "alarm",
+     "what": "encender la luz del salón",
+     "when": "now",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "unable",
+   "phrase": "Llama a mi madre",
+   "ok": false,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "llamar a mi madre",
+     "when": "ahora",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "unable",
+   "phrase": "Pon música",
+   "ok": false,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "Pon música",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "unable",
+   "phrase": "Pídeme un taxi",
+   "ok": true,
+   "isCertain": false,
+   "types": "unable",
+   "actions": [
+    {
+     "intent": "impossible",
+     "what": "un taxi",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "nuevas",
+   "kind": "fact",
+   "phrase": "Mi hijo es alérgico a los frutos secos",
+   "ok": true,
+   "isCertain": true,
+   "types": "fact",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "fact",
+   "phrase": "Soy vegetariana",
+   "ok": true,
+   "isCertain": true,
+   "types": "fact",
+   "actions": null
+  },
+  {
+   "set": "nuevas",
+   "kind": "fact",
+   "phrase": "Mi coche es un Seat rojo",
+   "ok": true,
+   "isCertain": true,
+   "types": "fact",
+   "actions": null
+  },
+  {
+   "set": "conversaciones",
+   "kind": "change",
+   "phrase": "Al final no ceno con Ana",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "delete",
+     "what": "cena con Ana",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "change",
+   "phrase": "Lo de Ana ya no va a poder ser",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "delete",
+     "what": "Cena con Ana",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "change",
+   "phrase": "Mejor a las diez",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "change",
+     "what": "cena con Ana",
+     "when": "a las diez",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "change",
+   "phrase": "Uf, esa la hice esta mañana",
+   "ok": true,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "complete",
+     "what": "Sacar la basura",
+     "when": "esta mañana",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "weather",
+   "phrase": "¿Y el sábado?",
+   "ok": true,
+   "isCertain": false,
+   "types": "weather",
+   "actions": [
+    {
+     "intent": "weather",
+     "what": "",
+     "when": "sábado",
+     "city": "Telde"
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "summary",
+   "phrase": "¿Y el sábado?",
+   "ok": true,
+   "isCertain": false,
+   "types": "events",
+   "actions": [
+    {
+     "intent": "events",
+     "what": "sábado",
+     "when": "el sábado",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "question",
+   "phrase": "¿Y quién lo escribió?",
+   "ok": true,
+   "isCertain": false,
+   "types": "question",
+   "actions": [
+    {
+     "intent": "knowledge",
+     "what": "¿Quién lo escribió?",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "advice",
+   "phrase": "¿Me da tiempo a pasar por el súper antes?",
+   "ok": true,
+   "isCertain": false,
+   "types": "advice",
+   "actions": [
+    {
+     "intent": "advice",
+     "what": "pasar por el súper",
+     "when": "antes",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "Pues vaya rollo",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "createReminder",
+   "phrase": "Pega un silbido mañana a las cinco para recoger a la niña",
+   "ok": true,
+   "isCertain": false,
+   "types": "createReminder",
+   "actions": [
+    {
+     "intent": "reminder",
+     "what": "recoger a la niña",
+     "when": "mañana a las cinco",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "Hoy ha sido un día horrible",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "tellsFact",
+     "what": "Hoy ha sido un día horrible",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "Menuda semana llevo",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "Estoy molido",
+   "ok": false,
+   "isCertain": false,
+   "types": "stop",
+   "actions": [
+    {
+     "intent": "end",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "He dormido fatal",
+   "ok": true,
+   "isCertain": false,
+   "types": "chat",
+   "actions": [
+    {
+     "intent": "chat",
+     "what": "",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "chat",
+   "phrase": "Me ha ido genial la entrevista",
+   "ok": false,
+   "isCertain": false,
+   "types": "change",
+   "actions": [
+    {
+     "intent": "complete",
+     "what": "entrevista",
+     "when": "",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "advice",
+   "phrase": "¿Me da tiempo a comer con Luis antes?",
+   "ok": true,
+   "isCertain": false,
+   "types": "advice",
+   "actions": [
+    {
+     "intent": "advice",
+     "what": "comer con Luis",
+     "when": "antes",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "advice",
+   "phrase": "Organízame la tarde",
+   "ok": true,
+   "isCertain": false,
+   "types": "advice",
+   "actions": [
+    {
+     "intent": "advice",
+     "what": "organizar la tarde",
+     "when": "la tarde",
+     "city": ""
+    }
+   ]
+  },
+  {
+   "set": "conversaciones",
+   "kind": "advice",
+   "phrase": "¿Qué día me viene mejor para ir al taller?",
+   "ok": false,
+   "isCertain": false,
+   "types": "find",
+   "actions": [
+    {
+     "intent": "find",
+     "what": "taller",
+     "when": "mañana",
+     "city": ""
+    }
+   ]
+  }
+ ]
+}
