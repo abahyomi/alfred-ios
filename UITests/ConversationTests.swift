@@ -141,6 +141,22 @@ final class ConversationTests: XCTestCase {
         capture("17-cambia-de-tema")
     }
 
+    /// Con una clave inventada, Cloudflare la rechaza y Alfred lo explica sin guardarla.
+    func testRejectsWrongCloudKey() {
+        launch(hearing: "")
+        app.buttons["Ajustes"].tap()
+        let account = app.textFields["Account ID"]
+        find(account)
+        account.tap()
+        account.typeText(String(repeating: "0", count: 32))
+        app.secureTextFields["API Token"].tap()
+        app.secureTextFields["API Token"].typeText("clave-de-mentira-1234567890\n")
+        let answer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No se ha encendido. Cloudflare no'")).firstMatch
+        let found = answer.waitForExistence(timeout: 30)
+        capture("18-inteligencia-de-internet")
+        XCTAssertTrue(found)
+    }
+
     /// El simulador no siempre pregunta por el permiso de las alarmas: basta con que se ponga o lo explique.
     func testSetsAlarm() {
         launch(hearing: "")
