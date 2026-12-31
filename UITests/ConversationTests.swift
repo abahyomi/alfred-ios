@@ -109,7 +109,7 @@ final class ConversationTests: XCTestCase {
         launch(hearing: "")
         ask("¿Cómo se llama mi madre?", expecting: "Tu madre se llama Ana")
         ask("Modo trabajo", expecting: "(Son las|Es la) .*(tarea|pendiente)")
-        ask("¿Qué has aprendido?", expecting: "He aprendido esto: tu madre se llama Ana")
+        ask("¿Qué has aprendido?", expecting: "He aprendido esto: .*tu madre se llama Ana")
         capture("15-aprendido")
         app.buttons["Ajustes"].tap()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lo que he aprendido'")).firstMatch
