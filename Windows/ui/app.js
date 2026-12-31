@@ -53,8 +53,11 @@ function paintBrain({ state, progress, problem, size }) {
 }
 
 function paintSettings() {
-  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing, lessons, brain } = view.settings;
+  const { hasKey, mail, city, opensAtLogin, shortcut, version, sharing, lessons, brain, cloud } = view.settings;
   paintBrain(brain);
+  $('cloud-form').hidden = cloud.isOn;
+  $('cloud-remove').hidden = !cloud.isOn;
+  if (!$('cloud-status').dataset.isResult || cloud.isOn) $('cloud-status').textContent = `${cloud.isOn ? cloud.problem ?? 'Activa.' : 'Apagada.'} ${CLOUD_NOTE}`;
   $('sharing').textContent = sharing.problem ?? (sharing.folder
     ? `Alfred comparte la conversación, los recordatorios, las tareas y los eventos en ${sharing.folder}.`
     : 'No encuentro iCloud Drive en este ordenador. Instala iCloud para Windows, inicia sesión y activa iCloud Drive; Alfred lo detectará solo.');
@@ -112,12 +115,15 @@ function openChat(isOpen) {
 }
 
 function openSettings() {
+  delete $('cloud-status').dataset.isResult;
   delete $('key-status').dataset.isResult;
   $('city-status').textContent = '';
   $('mail-status').textContent = MAIL_NOTE;
   $('settings').showModal();
 }
 
+const CLOUD_NOTE = 'Con ella te entiendo y converso mejor. Es gratis, con un límite al día. Cloudflare recibe lo que me dices, pero no tu agenda, tus correos, tus mensajes '
+  + 'ni lo que me has enseñado, y dice que no lo guarda ni entrena con ello. No me digas contraseñas.';
 const MAIL_NOTE = 'No uses tu contraseña normal: Google te da una de 16 letras solo para Alfred, y puedes anularla cuando quieras. Se guarda cifrada en este '
   + 'ordenador. Alfred no borra ni marca tus correos, pero lo que te cuente queda en la conversación.';
 
@@ -171,6 +177,18 @@ $('mail-form').onsubmit = async (event) => {
   const problem = await alfred.addMail({ address: $('mail-address').value, password: $('mail-password').value });
   $('mail-status').textContent = problem ? `No se ha guardado. ${problem}` : 'Funciona. Pregúntame «¿tengo correos importantes?».';
   if (!problem) $('mail-form').reset();
+};
+$('cloud-form').onsubmit = async (event) => {
+  event.preventDefault();
+  $('cloud-status').dataset.isResult = 'true';
+  $('cloud-status').textContent = 'Comprobando la clave…';
+  const problem = await alfred.saveCloud({ account: $('cloud-account').value, token: $('cloud-token').value });
+  if (problem) $('cloud-status').textContent = `No se ha activado. ${problem}`;
+  else $('cloud-form').reset();
+};
+$('cloud-remove').onclick = () => {
+  delete $('cloud-status').dataset.isResult;
+  alfred.saveCloud(null);
 };
 $('key-remove').onclick = () => {
   delete $('key-status').dataset.isResult;

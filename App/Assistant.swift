@@ -98,6 +98,7 @@ final class Assistant {
     private var lastCommand: Command?
     /// Lo último que se buscó en internet. Las tareas y los eventos no se guardan aquí porque no deben salir del dispositivo.
     private var lastSearch: Exchange?
+    private var openReplies: Set<String> = []
 
     /// La memoria que se comparte con los otros dispositivos, si la persona ha elegido una carpeta.
     private(set) var isSharing = SharedFolder.isChosen
@@ -591,7 +592,7 @@ final class Assistant {
             if case .question = command, !known.answers.isEmpty { return Reply(text: Lessons.tell(known.answers)) }
             // Las reglas son inmediatas, pero solo valen si no hay duda. Si la hay, decide el modelo por el sentido y lo hablado.
             if !CommandParser().isCertain(command, for: question) {
-                switch await Interpreter.meaning(of: question, context: recentMessages, search: lastSearch, facts: lessons) {
+                switch await Interpreter.meaning(of: question, context: recentMessages, open: openMessages, search: lastSearch, facts: lessons) {
                 case .requests(let sentences):
                     let useful = sentences.filter { if case .question = CommandParser().parse($0) { false } else { true } }
                     if useful.count > 1 { return await run(useful.map { .ask($0) }) }
@@ -601,13 +602,13 @@ final class Assistant {
                         command = CommandParser().parse(only)
                         // «He dormido fatal» no da por hecha ninguna tarea: si no hay ninguna que se parezca, es charla.
                         if case .edit(let query, .complete) = command, !(await planner.knows(query)),
-                           let text = await OpenQuestions.chat(asked, talk: recentMessages, facts: lessons) { return Reply(text: text) }
+                           let text = await chat(asked) { return Reply(text: text) }
                     }
                 case .advice: return Reply(text: await advice(question))
                 case .find(let what): return Reply(text: try await planner.find(what))
                 case .fact(let fact): return Reply(text: teacher.learn(fact: fact))
                 case .chat:
-                    if let text = await OpenQuestions.chat(question, talk: recentMessages, facts: lessons) { return Reply(text: text) }
+                    if let text = await chat(question) { return Reply(text: text) }
                 case .unable: return Reply(text: "Eso todavía no sé hacerlo. Lo que sí puedo es aprender una frase tuya que junte cosas que ya hago. \(Lessons.howTo)")
                 case .question(let whole): command = .question(whole)
                 case nil: break
@@ -703,6 +704,21 @@ final class Assistant {
         messages.dropLast().suffix(6)
             .map { "\($0.author == .person ? "Persona" : "Alfred"): \($0.text.prefix(200))" }
             .joined(separator: "\n")
+    }
+
+    /// Lo único que puede salir del dispositivo, si la persona ha encendido la inteligencia de internet: lo que ella ha dicho, salvo lo que enseña,
+    /// y lo que se le ha contestado sin mirar su agenda, sus correos ni sus mensajes.
+    private var openMessages: String {
+        messages.dropLast().suffix(6)
+            .filter { $0.author == .person ? Lessons().request(in: $0.text) == nil : openReplies.contains($0.text) }
+            .map { "\($0.author == .person ? "Persona" : "Alfred"): \($0.text.prefix(200))" }
+            .joined(separator: "\n")
+    }
+
+    private func chat(_ text: String) async -> String? {
+        guard let reply = await OpenQuestions.chat(text, talk: recentMessages, open: openMessages, facts: lessons) else { return nil }
+        if reply.isOpen { openReplies.insert(reply.text) }
+        return reply.text
     }
 
     /// Si la persona no contesta a qué hora quiere el aviso, Alfred la elige y se lo dice.

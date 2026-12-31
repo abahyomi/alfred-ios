@@ -51,6 +51,10 @@ y el tiempo («¿me da tiempo a ir al gimnasio antes de la reunión?»), charla 
 puede descargar una **inteligencia propia** en los ajustes de Alfred: Qwen3 1.7B (1,1 GB, licencia Apache 2.0), que se mueve con
 [llama.cpp](https://github.com/ggml-org/llama.cpp) dentro del teléfono. Sin ninguna de las dos, se usan solo las reglas.
 
+Quien quiera más puede encender en los ajustes la **inteligencia de internet**: Gemma 4 26B en Cloudflare Workers AI, con una clave gratuita propia
+(10.000 «neuronas» al día). Recibe lo que se le dice a Alfred, pero nunca la agenda, los correos, los mensajes ni lo que se le ha enseñado; los consejos
+sobre el día los sigue pensando el dispositivo. Si falla o se acaba lo gratuito, Alfred sigue con la inteligencia del dispositivo.
+
 Si se equivoca, corrígele: «no, me refiero a mis citas». Lo hace y pregunta si lo recuerda para la próxima vez.
 
 ## Qué puede aprender

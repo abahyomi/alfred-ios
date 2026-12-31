@@ -30,8 +30,9 @@ class Online {
 
   forecast({ latitude, longitude }) { return this.weatherData(web.forecastURL(latitude, longitude)); }
 
-  /** Responde con Exa si hay clave y, si no, con Wikipedia. `read` busca la respuesta en lo que dice Wikipedia, si hay modelo. */
-  async answer(question, key, previous, read = null) {
+  /** Responde con Exa si hay clave y, si no, con Wikipedia. `read` busca la respuesta en lo que dice Wikipedia, si hay
+   * modelo. `open` contesta con lo que sabe la inteligencia de internet, si la hay. */
+  async answer(question, key, previous, read = null, open = null) {
     try {
       let warning = '';
       if (key) {
@@ -41,6 +42,8 @@ class Online {
       }
       const { json } = await this.load(web.wikipediaURL(question, previous), { headers: { 'Api-User-Agent': 'AlfredApp/1.0 (asistente personal de voz)' } });
       const match = web.wikipediaMatch(json, question);
+      const known = open && await open(match && web.wikipediaText(json));
+      if (known) return { text: warning + known, sources: match ? [match.source] : [], offersSearch: !key };
       const found = match && read && await read(web.wikipediaText(json));
       if (found) return { text: `${warning}Según Wikipedia: ${found}`, sources: [match.source], offersSearch: !key };
       const text = !match ? 'No he encontrado la respuesta. Si la sabes, enséñamela: di «aprende que…».'

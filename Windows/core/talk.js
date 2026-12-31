@@ -22,6 +22,10 @@ const NOT_FOUND = 'NO ESTÁ';
 const answer = (question, information) => ask(`Responde en una o dos frases solo con la información que te doy. Si la respuesta no está en ella, contesta únicamente: ${NOT_FOUND}.`,
   [`Información de Wikipedia:\n${information}`], question);
 
+/** Con la inteligencia de internet, que sabe bastante más. */
+const open = (question, information) => ask('Responde en dos o tres frases. Si te doy información, básate en ella solo si responde a la pregunta. '
+  + 'Si no sabes algo o depende de datos actuales, dilo.', [information && `Información de Wikipedia:\n${information}`], question);
+
 /** Lo que se lee en voz alta, sin adornos. Null si no hay nada que decir. */
 function clean(text) {
   const plain = (text ?? '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/[*#_`]/g, '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim();
@@ -38,4 +42,4 @@ function notes(lessons) {
   return lines.join('\n');
 }
 
-module.exports = { chat, advice, answer, clean, notes };
+module.exports = { chat, open, advice, answer, clean, notes };

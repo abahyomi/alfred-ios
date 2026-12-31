@@ -9,6 +9,10 @@ import FoundationModels
 enum OpenQuestions {
     /// `context` es lo que se ha encontrado en internet, si hay algo.
     static func answer(_ question: String, context: String?, after previous: Exchange?, facts: [Lesson] = []) async -> String? {
+        // La respuesta anterior pudo llevar algo de la agenda: a internet solo va la pregunta.
+        let before = previous.map { "Pregunta anterior: \($0.question)\n\n" } ?? ""
+        let found = context.flatMap { $0.isEmpty ? nil : "Información de Wikipedia:\n\($0.prefix(6000))\n\n" } ?? ""
+        if let text = await cloud("\(before)\(found)La persona dice: \(question)", instructions: answering) { return text }
         var parts: [String] = []
         if let previous { parts.append("Pregunta anterior: \(previous.question)\nTu respuesta: \(previous.answer.prefix(300))") }
         parts.append(notes(facts))
@@ -21,20 +25,33 @@ enum OpenQuestions {
             return text?.uppercased().contains("NO ESTÁ") == true ? nil : text
         }
         if let context, !context.isEmpty { parts.append("Información de Wikipedia:\n\(context)") }
-        return await respond(to: question, with: parts, instructions: """
-            Responde en dos o tres frases. Si te doy información, básate en ella solo si responde a la pregunta. Si no sabes algo o depende \
-            de datos actuales, dilo.
-            """)
+        return await respond(to: question, with: parts, instructions: answering)
+    }
+
+    private static let answering = """
+        Responde en dos o tres frases. Si te doy información, básate en ella solo si responde a la pregunta. Si no sabes algo o depende \
+        de datos actuales, dilo.
+        """
+
+    /// Con la inteligencia de internet, si la persona la ha encendido. Aquí no puede llegar nada de su agenda, sus correos ni lo que ha enseñado.
+    private static func cloud(_ prompt: String, instructions: String) async -> String? {
+        guard await CloudMind.shared.isReady else { return nil }
+        return await CloudMind.shared.respond(to: CloudRequest(system: "\(role) \(instructions)", prompt: prompt))?.replacingOccurrences(of: "*", with: "")
     }
 
     /// Charlar, dar ideas, escribir un texto, traducir. `talk` es lo que se acaba de hablar.
-    static func chat(_ text: String, talk: String, facts: [Lesson]) async -> String? {
-        await respond(to: text, with: [notes(facts), talk.isEmpty ? "" : "Lo que acabáis de hablar:\n\(talk)"], instructions: """
+    /// `open` es la parte de `talk` que puede salir del dispositivo. `isOpen` dice si la respuesta también puede.
+    static func chat(_ text: String, talk: String, open: String, facts: [Lesson]) async -> (text: String, isOpen: Bool)? {
+        let before = open.isEmpty ? "" : "Lo que acabáis de hablar:\n\(open)\n\n"
+        if let reply = await cloud("\(before)La persona dice: \(text)", instructions: chatting) { return (reply, true) }
+        return await respond(to: text, with: [notes(facts), talk.isEmpty ? "" : "Lo que acabáis de hablar:\n\(talk)"], instructions: chatting).map { ($0, false) }
+    }
+
+    private static let chatting = """
             Sigue la conversación con naturalidad, simpatía y brevedad. Si te cuenta cómo está o cómo le ha ido, créele, ponte en su lugar \
             y dile algo amable. Si te pide un texto, una idea, un cálculo o una traducción, dáselo entero. \
             No digas que has hecho algo en su agenda ni en sus aparatos, porque aquí solo conversas.
-            """)
-    }
+            """
 
     /// Piensa sobre la agenda, las tareas y el tiempo de la persona: «¿me da tiempo a ir al gimnasio?», «organízame el día».
     static func advise(_ question: String, agenda: String, talk: String, facts: [Lesson]) async -> String? {

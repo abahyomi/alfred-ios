@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Lo que la persona quiere decir con una frase libre, según el modelo del dispositivo.
 public enum Meaning: Equatable, Sendable {
@@ -130,6 +133,111 @@ public struct MeaningAction: Codable, Equatable, Sendable {
     }
 }
 
+/// Lo que se le pide a la inteligencia de internet, en el formato de Cloudflare. Equivale a Windows/cloud.js.
+public struct CloudRequest: Sendable {
+    public struct Message: Codable, Equatable, Sendable {
+        public let role: String
+        public let content: String
+    }
+
+    public let messages: [Message]
+    public let longest: Int
+    /// Si tiene que contestar con acciones.
+    public let isMeaning: Bool
+
+    public init(system: String, prompt: String, longest: Int = 350) {
+        messages = [Message(role: "system", content: system), Message(role: "user", content: prompt)]
+        self.longest = longest
+        isMeaning = false
+    }
+
+    /// Para entender una frase, con las mismas instrucciones que el modelo propio. `context` no puede llevar nada de la agenda ni de los correos.
+    public init?(phrase: String, context: String, instructions: Data) {
+        guard let known = MindRequest.read(instructions) else { return nil }
+        var messages = [Message(role: "system", content: known.system)]
+        for (said, reply) in known.examples { messages += [Message(role: "user", content: "Frase: \(said)"), Message(role: "assistant", content: reply)] }
+        let before = context.isEmpty ? "" : "Conversación anterior, ya atendida:\n\(context)\n\n"
+        self.messages = messages + [Message(role: "user", content: "\(before)Frase: \(phrase)")]
+        longest = 260
+        isMeaning = true
+    }
+
+    private struct Body: Encodable {
+        let model = "@cf/google/gemma-4-26b-a4b-it"
+        let messages: [Message]
+        let max_completion_tokens: Int
+        let temperature: Double
+        let chat_template_kwargs = ["enable_thinking": false]
+    }
+
+    public func request(_ key: CloudKey, seconds: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://api.cloudflare.com/client/v4/accounts/\(key.account)/ai/v1/chat/completions")!, timeoutInterval: seconds)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(key.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(Body(messages: messages, max_completion_tokens: longest, temperature: isMeaning ? 0 : 0.5))
+        return request
+    }
+
+    /// El texto de la respuesta. Nil si no trae ninguno.
+    public static func text(in data: Data) -> String? {
+        struct Answer: Decodable {
+            struct Choice: Decodable {
+                struct Message: Decodable { let content: String? }
+                let message: Message
+            }
+            let choices: [Choice]
+        }
+        let text = (try? JSONDecoder().decode(Answer.self, from: data))?.choices.first?.message.content?
+            .replacingOccurrences(of: "<think>[\\s\\S]*?(</think>|$)", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+
+    /// Las listas JSON a veces llegan con texto alrededor o sin algún campo.
+    public static func actions(in text: String) -> [MeaningAction]? {
+        struct Loose: Decodable {
+            let intent: String
+            let what: String?
+            let when: String?
+            let city: String?
+        }
+        func read<Value: Decodable>(_ open: Character, _ close: Character, as type: Value.Type) -> Value? {
+            guard let start = text.firstIndex(of: open), let end = text.lastIndex(of: close), start < end else { return nil }
+            return try? JSONDecoder().decode(type, from: Data(text[start...end].utf8))
+        }
+        let found = read("[", "]", as: [Loose].self) ?? read("{", "}", as: Loose.self).map { [$0] } ?? []
+        let actions = found.prefix(3).map { MeaningAction(intent: $0.intent, what: $0.what ?? "", when: $0.when ?? "", city: $0.city ?? "") }
+        return actions.isEmpty ? nil : actions
+    }
+
+    /// Por qué ha fallado y cuánto esperar antes de volver a intentarlo.
+    public static func failure(status: Int, data: Data) -> (problem: String, pause: TimeInterval) {
+        let said = String(decoding: data, as: UTF8.self).lowercased()
+        func says(_ pattern: String) -> Bool { said.range(of: pattern, options: .regularExpression) != nil }
+        if says(#"daily free allocation|"code":\s*(3036|4006)"#) {
+            return ("Se ha acabado lo gratuito de hoy. Mientras, Alfred te entiende con la inteligencia de este dispositivo.", 3600)
+        }
+        if status == 401 || status == 403 { return ("Cloudflare no reconoce tu clave. Quítala y crea otra.", 600) }
+        if status == 400 || status == 404, says("account|route|identifier") { return ("Cloudflare no encuentra tu cuenta. Revisa el «Account ID».", 600) }
+        return ("La inteligencia de internet ha fallado con el código \(status).", 60)
+    }
+}
+
+/// La clave gratuita de Cloudflare de la persona.
+public struct CloudKey: Codable, Equatable, Sendable {
+    public let account: String
+    public let token: String
+
+    /// Es fácil pegarlas al revés: también vale.
+    public init?(account: String, token: String) {
+        let both = [account, token].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        func isAccount(_ text: String) -> Bool { text.range(of: "^[0-9a-fA-F]{32}$", options: .regularExpression) != nil }
+        guard let index = both.firstIndex(where: isAccount), both[1 - index].range(of: "^[A-Za-z0-9_-]{20,}$", options: .regularExpression) != nil else { return nil }
+        (self.account, self.token) = (both[index], both[1 - index])
+    }
+}
+
 /// Lo que se le pide al modelo propio, en el formato de Qwen. Para entender frases usa las mismas instrucciones que Windows.
 public struct MindRequest: Sendable {
     /// Lo que no cambia de una frase a otra: se puede leer por adelantado.
@@ -161,19 +269,26 @@ public struct MindRequest: Sendable {
         self.longest = longest
     }
 
-    /// Para entender una frase. `instructions` es el contenido de meaning.json.
-    public init?(phrase: String, context: String, facts: String, instructions: Data) {
+    /// Lo que dice meaning.json, ya redactado.
+    static func read(_ instructions: Data) -> (system: String, names: [String], examples: [(said: String, reply: String)])? {
         // El orden de las intenciones es el del archivo, y un diccionario lo perdería.
         guard let known = try? JSONDecoder().decode(Instructions.self, from: instructions), let source = String(data: instructions, encoding: .utf8) else { return nil }
         let names = known.intents.keys.sorted { (source.range(of: "\"\($0)\":")?.lowerBound ?? source.endIndex) < (source.range(of: "\"\($1)\":")?.lowerBound ?? source.endIndex) }
         let list = names.map { "- \($0): \(known.intents[$0] ?? "")." }.joined(separator: "\n")
-        var fixed = Self.turn("system", known.rules.joined(separator: "\n") + "\n\nIntenciones:\n" + list)
-        for example in known.examples {
+        let examples = known.examples.map { example in
             let actions = example.actions.map { action in
                 "{" + ["intent", "what", "when", "city"].map { "\"\($0)\":\"\(action[$0] ?? "")\"" }.joined(separator: ",") + "}"
             }
-            fixed += Self.turn("user", "Frase: \(example.said)") + "<|im_start|>assistant\n[\(actions.joined(separator: ","))]<|im_end|>\n"
+            return (said: example.said, reply: "[\(actions.joined(separator: ","))]")
         }
+        return (known.rules.joined(separator: "\n") + "\n\nIntenciones:\n" + list, names, examples)
+    }
+
+    /// Para entender una frase. `instructions` es el contenido de meaning.json.
+    public init?(phrase: String, context: String, facts: String, instructions: Data) {
+        guard let known = Self.read(instructions) else { return nil }
+        var fixed = Self.turn("system", known.system)
+        for (said, reply) in known.examples { fixed += Self.turn("user", "Frase: \(said)") + Self.turn("assistant", reply) }
         self.fixed = fixed
         var parts: [String] = []
         if !facts.isEmpty { parts.append("Lo que sabes de la persona:\n\(facts)") }
@@ -183,7 +298,7 @@ public struct MindRequest: Sendable {
         grammar = """
             root ::= "[" action ("," action){0,2} "]"
             action ::= "{\\"intent\\":" intent ",\\"what\\":" text ",\\"when\\":" text ",\\"city\\":" text "}"
-            intent ::= \(names.map { "\"\\\"\($0)\\\"\"" }.joined(separator: " | "))
+            intent ::= \(known.names.map { "\"\\\"\($0)\\\"\"" }.joined(separator: " | "))
             text ::= "\\"" [^"\\\\\\x00-\\x1F]{0,120} "\\""
             """
         longest = 260

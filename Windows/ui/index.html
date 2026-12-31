@@ -51,6 +51,17 @@
     <button id="brain-action" class="link"></button>
   </section>
   <section>
+    <h2>Inteligencia de internet</h2>
+    <form id="cloud-form">
+      <input id="cloud-account" aria-label="Account ID" placeholder="Account ID" autocomplete="off" required>
+      <input id="cloud-token" type="password" aria-label="API Token" placeholder="API Token" autocomplete="off" required>
+      <button class="link">Activar</button>
+    </form>
+    <button id="cloud-remove" class="link">Desactivarla y quitar la clave</button>
+    <p id="cloud-status" class="note" role="status"></p>
+    <a href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai" target="_blank">Crear una clave gratuita en Cloudflare</a>
+  </section>
+  <section>
     <h2>Lo que he aprendido</h2>
     <ul id="lessons"></ul>
     <p class="note">Enséñame datos con «aprende que mi madre se llama Ana», o una orden nueva con «cuando diga modo trabajo, dime mis eventos y el tiempo». No me enseñes contraseñas: esto se guarda sin cifrar en tu carpeta compartida.</p>

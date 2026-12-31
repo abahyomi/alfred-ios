@@ -9,9 +9,14 @@ import FoundationModels
 /// Las convierte en peticiones que `CommandParser` conoce. Devuelve nil si no hay ninguno.
 enum Interpreter {
     /// `context` es lo último que se ha dicho, para entender «mejor a las seis». `search`, lo último que se buscó en internet.
-    /// `facts`, lo que la persona le ha enseñado.
-    static func meaning(of text: String, context: String, search: Exchange? = nil, facts: [Lesson]) async -> Meaning? {
+    /// `facts`, lo que la persona le ha enseñado. `open`, la parte de `context` que puede salir del dispositivo.
+    static func meaning(of text: String, context: String, open: String = "", search: Exchange? = nil, facts: [Lesson]) async -> Meaning? {
         let found = search.map { "\($0.question) \($0.answer)" } ?? ""
+        if await CloudMind.shared.isReady, let instructions = await OwnMind.instructions,
+           let reply = await CloudMind.shared.respond(to: CloudRequest(phrase: text, context: open, instructions: instructions)),
+           let actions = CloudRequest.actions(in: reply) {
+            return MeaningAction.meaning(of: actions, text: text, context: context, search: found)
+        }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), hasApple {
             let rules = """

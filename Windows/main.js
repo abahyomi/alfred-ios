@@ -8,6 +8,7 @@ const { Assistant } = require('./assistant');
 const { Brain, modelFor } = require('./brain');
 const { Listener } = require('./listener');
 const { Mail } = require('./mail');
+const { Cloud } = require('./cloud');
 const { Notices } = require('./notices');
 const { Online } = require('./online');
 const { Replies } = require('./replies');
@@ -48,6 +49,13 @@ class Settings {
     try { return saved ? safeStorage.decryptString(Buffer.from(saved, 'base64')) : null; } catch { return null; }
   }
   set exaKey(value) { this.set('exaKey', value ? safeStorage.encryptString(value).toString('base64') : null); }
+
+  /** La clave de Cloudflare, cifrada igual: { account, token }. */
+  get cloudKey() {
+    const saved = this.get('cloud');
+    try { return saved ? JSON.parse(safeStorage.decryptString(Buffer.from(saved, 'base64'))) : null; } catch { return null; }
+  }
+  set cloudKey(value) { this.set('cloud', value ? safeStorage.encryptString(JSON.stringify(value)).toString('base64') : null); }
 
   /** Las cuentas de correo, cifradas igual: [{ address, password }]. */
   get mailAccounts() {
@@ -159,7 +167,8 @@ function start() {
     folder: path.join(data, 'inteligencia'), model: modelFor(os.totalmem()), fetch: (url, options) => net.fetch(url, options), onChange: () => paint(),
     launch: (file) => utilityProcess.fork(path.join(__dirname, 'mind.js'), [file], { serviceName: 'Inteligencia de Alfred' }),
   });
-  const replies = new Replies({ shared, online, mail, settings, brain });
+  const cloud = new Cloud(settings, (url, options) => net.fetch(url, options));
+  const replies = new Replies({ shared, online, mail, settings, brain, cloud });
 
   const engine = new Engine((message) => {
     if (message.type === 'heard') listener.heard(message);
@@ -195,7 +204,7 @@ function start() {
     settings: {
       hasKey: Boolean(settings.exaKey), mail: settings.mailAccounts.map(({ address }) => address), city: settings.city?.name ?? null, opensAtLogin: app.getLoginItemSettings({ args: ['--oculto'] }).openAtLogin,
       shortcut: globalShortcut.isRegistered(SHORTCUT), version: app.getVersion(), sharing: shared.status,
-      brain: brain.status,
+      brain: brain.status, cloud: { isOn: Boolean(settings.cloudKey), problem: cloud.problem },
       lessons: shared.memory.lessons.map(({ id, kind, trigger, text }) => ({ id, kind, trigger, text })),
     },
   });
@@ -343,6 +352,11 @@ function start() {
     const problem = await mail.add(String(address), String(password));
     paint();
     return problem;
+  });
+  ipcMain.handle('saveCloud', async (event, key) => {
+    const problem = key ? await cloud.save(String(key.account), String(key.token)) : cloud.remove();
+    paint();
+    return problem ?? null;
   });
   ipcMain.handle('removeMail', (event, address) => { mail.remove(String(address)); paint(); });
   ipcMain.handle('saveCity', async (event, name) => {

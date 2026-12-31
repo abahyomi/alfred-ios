@@ -145,7 +145,7 @@ final class OwnMind: NSObject {
         return await engine.respond(to: request, with: Self.file)
     }
 
-    private static let instructions = Bundle.main.url(forResource: "meaning", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+    static let instructions = Bundle.main.url(forResource: "meaning", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
 
     static func understanding(_ phrase: String, context: String, facts: String) -> MindRequest? {
         instructions.flatMap { MindRequest(phrase: phrase, context: context, facts: facts, instructions: $0) }

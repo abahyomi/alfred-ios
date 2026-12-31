@@ -22,8 +22,10 @@ const capital = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 class Replies {
   /** settings: { city, exaKey, told } con lectura y escritura. */
-  constructor({ shared, online, mail, settings, brain = null, now = () => new Date() }) {
-    Object.assign(this, { shared, online, mail, settings, brain, now });
+  constructor({ shared, online, mail, settings, brain = null, cloud = null, now = () => new Date() }) {
+    Object.assign(this, { shared, online, mail, settings, brain, cloud, now });
+    /** Lo que ha contestado sin mirar nada de la persona: lo único suyo que puede salir del ordenador. */
+    this.openReplies = new Set();
     /** El recordatorio al que le falta la hora. */
     this.pendingReminder = null;
     /** Un «recuérdame» al que le falta el qué. */
@@ -158,10 +160,10 @@ class Replies {
     const { answers, related } = lessons.factsFor(question, this.teacher.known);
     if (command.type === 'question' && answers.length) return { text: lessons.tell(answers) };
     // Las reglas son inmediatas, pero solo valen si no hay duda. Si la hay, decide el modelo por el sentido y lo hablado.
-    if (this.brain?.isReady && !parser.isCertain(command, question)) {
+    if ((this.brain?.isReady || this.cloud?.isReady) && !parser.isCertain(command, question)) {
       const known = { context: this.recentTalk, facts: talk.notes(this.teacher.known) };
       const asked = question;
-      const actions = await this.brain.think(request(question, known));
+      const actions = await this.think((each) => request(question, each), known);
       const meant = actions && meaning(actions, question, { ...known, search: this.lastSearch });
       switch (meant?.type) {
         case 'requests': {
@@ -197,17 +199,39 @@ class Replies {
     return this.carryOut(command, question, builder);
   }
 
+  /** Primero la inteligencia de internet, si la persona la ha activado, solo con lo que ella ha dicho. Si no contesta, la del ordenador, con todo. */
+  async think(make, known) {
+    if (this.cloud?.isReady) {
+      const result = await this.cloud.think(make({ context: this.talk(true), facts: '' }));
+      if (result) return result;
+    }
+    return this.brain?.isReady ? this.brain.think(make(known)) : null;
+  }
+
   /** Los últimos mensajes, solo para el modelo del propio ordenador. */
-  get recentTalk() {
+  get recentTalk() { return this.talk(false); }
+
+  /** isOpen: sin lo que Alfred haya contado de la agenda, los correos o los mensajes, ni lo que se le ha enseñado. */
+  talk(isOpen) {
     return this.shared.memory.messages.slice(0, -1).slice(-6).filter(({ at }) => this.now() - at < FRESH_MINUTES * 6e4)
+      .filter(({ author, text }) => !isOpen || (author === 'person' ? !lessons.lessonRequest(new CommandParser(this.now()), text) : this.openReplies.has(text)))
       .map(({ author, text }) => `${author === 'person' ? 'Persona' : 'Alfred'}: ${text.slice(0, 200)}`).join('\n');
   }
 
-  async chat(question, known) { return talk.clean(await this.brain.think(talk.chat(question, known))); }
+  async chat(question, known) {
+    let isOpen = false;
+    const text = talk.clean(await this.think((each) => {
+      isOpen = each !== known;
+      return talk.chat(question, each);
+    }, known));
+    if (text && isOpen) this.openReplies.add(text);
+    return text;
+  }
 
   /** Lo que hace falta para pensar sobre el día de la persona. No sale del ordenador. */
   async advice(question, known, builder) {
-    if (this.brain.isSmall) {
+    // Los consejos necesitan la agenda, así que nunca se piden a internet.
+    if (!this.brain?.isReady || this.brain.isSmall) {
       // Lo que tiene ese día, sin interpretarlo. «Tiempo» se quita para que «¿me da tiempo?» no parezca el clima.
       const day = new CommandParser(this.now()).parse(`mi agenda resumen ${question.replace(/tiempo/gi, '')}`);
       return this.summary(builder, day.type === 'summary' ? day.period : 0);
@@ -273,7 +297,9 @@ class Replies {
       case 'stop': case 'thanks': return { text: ReplyBuilder.farewell(question), ends: true };
       default: {
         const found = await this.online.answer(command.text, this.settings.exaKey, this.lastSearch, this.brain?.isReady && (async (information) =>
-          talk.clean(await this.brain.think(talk.answer(command.text, information)))));
+          talk.clean(await this.brain.think(talk.answer(command.text, information)))),
+        this.cloud?.isReady && (async (information) => talk.clean(await this.cloud.think(talk.open(command.text, information)))));
+        this.openReplies.add(found.text);
         this.lastSearch = { question: command.text, answer: found.text };
         return found;
       }

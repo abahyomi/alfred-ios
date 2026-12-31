@@ -29,6 +29,7 @@ struct SettingsView: View {
                     if !hasOwnMind { Text(Interpreter.problem ?? "Alfred la usa para entenderte por el sentido. Es gratis y no saca nada del dispositivo.") }
                 }
                 if hasOwnMind { ownMind }
+                CloudSettings()
                 sharing
                 internet
                 MailSettings()

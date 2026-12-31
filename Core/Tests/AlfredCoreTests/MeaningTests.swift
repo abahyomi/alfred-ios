@@ -40,4 +40,22 @@ final class MeaningTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(request.grammar).contains(#"intent ::= "\"reminder\"" | "#))
         XCTAssertEqual(MindRequest.actions(in: #"[{"intent":"chat","what":"","when":"","city":""}]"#), [MeaningAction(intent: "chat")])
     }
+
+    func testCloudRequest() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Windows/core/meaning.json")
+        let request = try XCTUnwrap(CloudRequest(phrase: "hola", context: "Persona: adiós", instructions: Data(contentsOf: file)))
+        XCTAssertEqual(request.messages.first?.role, "system")
+        XCTAssertEqual(request.messages.last?.content, "Conversación anterior, ya atendida:\nPersona: adiós\n\nFrase: hola")
+        let account = String(repeating: "a", count: 32), token = "clave-de-mentira-1234567890"
+        let key = try XCTUnwrap(CloudKey(account: " \(token)", token: account))
+        XCTAssertEqual(key, CloudKey(account: account, token: token))
+        XCTAssertNil(CloudKey(account: "corta", token: token))
+        let sent = request.request(key, seconds: 5)
+        XCTAssertEqual(sent.url?.absoluteString, "https://api.cloudflare.com/client/v4/accounts/\(account)/ai/v1/chat/completions")
+        XCTAssertTrue(String(decoding: try XCTUnwrap(sent.httpBody), as: UTF8.self).contains(#""enable_thinking":false"#))
+        XCTAssertEqual(CloudRequest.text(in: Data(#"{"choices":[{"message":{"content":"<think>a</think> sí"}}]}"#.utf8)), "sí")
+        XCTAssertEqual(CloudRequest.actions(in: "```json\n[{\"intent\":\"time\"}]\n```"), [MeaningAction(intent: "time")])
+        XCTAssertNil(CloudRequest.actions(in: "no sé"))
+        XCTAssertEqual(CloudRequest.failure(status: 429, data: Data(#"{"errors":[{"code":3036}]}"#.utf8)).pause, 3600)
+    }
 }

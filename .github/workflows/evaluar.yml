@@ -24,6 +24,8 @@ jobs:
         modelo:
           - Qwen3-1.7B-GGUF
           - gemma-4-E2B-it-GGUF
+          # El de la inteligencia de internet, más comprimido para que quepa en un ordenador de GitHub.
+          - gemma-4-26B-A4B-it-GGUF
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -35,7 +37,7 @@ jobs:
         run: |
           api="https://huggingface.co/api/models/unsloth/${{ matrix.modelo }}"
           version=$(curl -fsS "$api" | jq -r .sha)
-          curl -fsS "$api/tree/$version" | jq -r '.[]|select(.path|test("-Q4_K_M.gguf$"))|[.path,.size,.lfs.oid]|@tsv' > archivo
+          curl -fsS "$api/tree/$version" | jq -r '${{ contains(matrix.modelo, '26B') && '[.[]|select((.path|test("^[^/]*.gguf$")) and (.path|test("mmproj|mtp";"i")|not) and .size<11500000000)]|max_by(.size)' || '.[]|select(.path|test("-Q4_K_M.gguf$"))' }}|[.path,.size,.lfs.oid]|@tsv' > archivo
           curl -fsSL --retry 3 -o modelo.gguf "https://huggingface.co/unsloth/${{ matrix.modelo }}/resolve/$version/$(cut -f1 archivo)"
           echo "::notice::$version $(tr '\t' ' ' < archivo)"
       - run: node evaluacion/evaluar.js modelo.gguf "${{ matrix.modelo }}" resultados
