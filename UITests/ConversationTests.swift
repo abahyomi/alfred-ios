@@ -228,11 +228,14 @@ final class ConversationTests: XCTestCase {
         }
     }
 
-    /// iOS solo pregunta la primera vez.
+    /// iOS solo pregunta la primera vez. Después no hay que esperar tanto: se pasaría el aviso que se está probando.
     private func allowNotifications() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 120) { allow.tap() }
+        if allow.waitForExistence(timeout: Self.isAllowed ? 3 : 120) { allow.tap() }
+        Self.isAllowed = true
     }
+
+    private static var isAllowed = false
 
     /// Descarga la inteligencia propia y entiende frases que las reglas no saben. Solo se lanza a propósito: ocupa más de un giga.
     func testOwnMind() throws {

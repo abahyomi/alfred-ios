@@ -13,6 +13,9 @@ on:
       prueba:
         description: Solo una prueba, por ejemplo testLearns
         default: ""
+      version:
+        description: Un commit anterior, para saber si algo ya fallaba
+        default: ""
   push:
     branches: [pruebas-pantalla]
 
@@ -32,6 +35,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.version }}
       - uses: actions/cache@v6
         with:
           path: Voice
