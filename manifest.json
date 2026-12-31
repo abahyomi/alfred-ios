@@ -1,0 +1,26 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9BCEBB3C-0C28-41F3-AB47-A863C2F4A483",
+        "deviceName" : "iPhone 16e",
+        "exportedFileName" : "99FEF886-EB5C-408F-8FB3-E32E26A5FA07.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "15-despues-3_0_EC77F7AA-2B32-407E-BD08-2210B921265C.png",
+        "timestamp" : 1798746959.512
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9BCEBB3C-0C28-41F3-AB47-A863C2F4A483",
+        "deviceName" : "iPhone 16e",
+        "exportedFileName" : "3F2EAD56-448E-4B84-8F4F-1C6B6FD6009C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "14-botones_0_9C4DF823-9DCC-4B47-B01E-69402702D162.png",
+        "timestamp" : 1798746932.25
+      }
+    ],
+    "testIdentifier" : "ConversationTests/testAnswersFromNotice()",
+    "testIdentifierURL" : "test://com.apple.xcode/Alfred/AlfredUITests/ConversationTests/testAnswersFromNotice"
+  }
+]
