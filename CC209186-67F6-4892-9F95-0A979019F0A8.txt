@@ -1,0 +1,2 @@
+es-ES Mónica sexo:2 calidad:1 com.apple.voice.super-compact.es-ES.Monica
+es-MX Paulina sexo:2 calidad:1 com.apple.voice.super-compact.es-MX.Paulina

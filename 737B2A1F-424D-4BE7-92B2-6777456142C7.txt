@@ -1,0 +1,43 @@
+Application, 0x105752f90, pid: 22771, label: 'Alfred' <App element pid: 22771>
+  Window (Main), 0x10574d8c0, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4326481248.4>
+    Other, 0x10574d2f0, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325511152.5>
+      Other, 0x10574d410, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4326552176.6>
+        Other, 0x10574d530, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4326553584.7>
+          Other, 0x105755360, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325495760.8>
+            Other, 0x10574d050, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4424508896.9>
+              Other, 0x10574d170, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325555344.10>
+                NavigationBar, 0x105754ee0, {{0.0, 32.0}, {820.0, 54.0}}, identifier: 'Alfred' <AX element pid: 22771, elementOrHash.elementID: 4323913664.11>
+                  Button, 0x105755000, {{14.0, 36.0}, {36.0, 36.0}}, label: 'Ocultar chat' <AX element pid: 22771, elementOrHash.elementID: 4326872352.14>
+                  StaticText, 0x105755120, {{385.5, 43.5}, {49.0, 21.0}}, label: 'Alfred' <AX element pid: 22771, elementOrHash.elementID: 4324056992.15>
+                  Button, 0x105755240, {{712.5, 36.0}, {36.0, 36.0}}, label: 'Dejar de esperar mi nombre' <AX element pid: 22771, elementOrHash.elementID: 4324054000.16>
+                  Button, 0x1057581a0, {{764.5, 36.0}, {41.5, 36.0}}, label: 'Ajustes' <AX element pid: 22771, elementOrHash.elementID: 4323448896.17>
+                Other, 0x1057582c0, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325613056.12>
+                  Other, 0x1057583e0, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4326787872.18>
+                    Other, 0x105758500, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325513136.20>
+                      Other, 0x105758620, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4325631712.21>
+                        ScrollView, 0x105758740, {{0.0, 0.0}, {360.0, 1679.5}} <AX element pid: 22771, elementOrHash.elementID: 4365023232.27>
+                          Other, 0x105758860, {{0.0, 0.0}, {360.0, 1679.5}} <AX element pid: 22771, elementOrHash.elementID: 4828268080.29>
+                            Other, 0x105758980, {{0.0, 0.0}, {360.0, 140.8}} <AX element pid: 22771, elementOrHash.elementID: 4828208176.33>
+                          Other, 0x10704c280, {{0.0, 0.0}, {360.0, 1679.5}} <AX element pid: 22771, elementOrHash.elementID: 4828267664.30>
+                          Other, 0x10703f080, {{0.0, 671.5}, {360.0, 422.5}} <AX element pid: 22771, elementOrHash.elementID: 4423899984.31>
+                            StaticText, 0x107044230, {{233.5, 699.5}, {98.5, 20.5}}, label: 'qué ahora es' <AX element pid: 22771, elementOrHash.elementID: 4828283520.34>
+                            StaticText, 0x10704bee0, {{28.0, 756.0}, {303.0, 152.5}}, label: 'Según Wikipedia: A veces se le representa como un hiperplano de espacio-tiempo, se le suele llamar ahora, a pesar de que la física moderna demuestra que tal hiperplano no puede ser definido de manera única para observadores en movimiento relativo.' <AX element pid: 22771, elementOrHash.elementID: 4828284976.35>
+                            Button, 0x10704da80, {{28.0, 914.5}, {145.0, 16.5}}, label: 'Wikipedia: Presente' <AX element pid: 22771, elementOrHash.elementID: 4828287616.36>
+                              Image, 0x10704e8e0, {{29.0, 915.5}, {14.5, 14.5}}, identifier: 'link', label: 'Enlace' <AX element pid: 22771, elementOrHash.elementID: 4828286080.41>
+                              StaticText, 0x107049880, {{28.0, 914.5}, {145.0, 16.5}}, label: 'Wikipedia: Presente' <AX element pid: 22771, elementOrHash.elementID: 4828287184.42>
+                            Button, 0x105753940, {{28.0, 937.0}, {220.5, 16.0}}, label: 'Activar la búsqueda en internet' <AX element pid: 22771, elementOrHash.elementID: 4828290720.37>
+                              Image, 0x105753a60, {{29.0, 938.0}, {13.5, 13.5}}, identifier: 'globe', label: 'Globo Terráqueo' <AX element pid: 22771, elementOrHash.elementID: 4828289184.43>
+                              StaticText, 0x105753b80, {{28.0, 937.0}, {220.5, 16.0}}, label: 'Activar la búsqueda en internet' <AX element pid: 22771, elementOrHash.elementID: 4828290288.44>
+                            StaticText, 0x105753ca0, {{292.0, 989.2}, {40.0, 20.5}}, label: 'Chao' <AX element pid: 22771, elementOrHash.elementID: 4828291616.38>
+                            StaticText, 0x105755720, {{28.0, 1045.7}, {301.5, 20.5}}, label: '¡Hasta luego! Si me necesitas, llámame.' <AX element pid: 22771, elementOrHash.elementID: 4828293072.39>
+                          Other, 0x105755840, {{327.0, 671.5}, {30.0, 1008.0}}, label: 'Barra de desplazamiento vertical, 1 página', value: 0% <AX element pid: 22771, elementOrHash.elementID: 4325558032.32>
+                            Other, 0x105755960, {{354.0, 1260.0}, {3.0, 416.5}} <AX element pid: 22771, elementOrHash.elementID: 4423831120.40>
+                          Other, 0x105755a80, {{327.0, 671.5}, {30.0, 1008.0}}, label: 'Barra de desplazamiento vertical, 1 página', value: 0% <AX element pid: 22771, elementOrHash.elementID: 4325558032.32>
+                            Other, 0x10575c770, {{354.0, 1260.0}, {3.0, 416.5}} <AX element pid: 22771, elementOrHash.elementID: 4423831120.40>
+                        TextField, 0x10575c890, {{16.0, 1110.0}, {328.0, 34.0}}, placeholderValue: 'Escribe a Alfred' <AX element pid: 22771, elementOrHash.elementID: 4353952768.28>
+                        Button, 0x10575c9b0, {{392.0, 250.0}, {396.0, 620.0}}, identifier: 'cara', label: 'Cara de Alfred', value: En reposo <AX element pid: 22771, elementOrHash.elementID: 4826745584.22>
+                        StaticText, 0x10575cad0, {{483.0, 890.0}, {214.0, 18.0}}, identifier: 'estado', label: 'Di «Alfred» o toca el micrófono' <AX element pid: 22771, elementOrHash.elementID: 4475163168.24>
+                        Button, 0x10575cbf0, {{508.0, 928.0}, {68.0, 68.0}}, identifier: 'mic.fill', label: 'Hablar' <AX element pid: 22771, elementOrHash.elementID: 4475200864.25>
+                        Button, 0x10575cd10, {{604.0, 928.0}, {68.0, 68.0}}, identifier: 'keyboard', label: 'Escribir' <AX element pid: 22771, elementOrHash.elementID: 4325750224.26>
+                Other, 0x10575ce30, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4323875264.13>
+                  Other, 0x10575cf50, {{0.0, 0.0}, {820.0, 1180.0}} <AX element pid: 22771, elementOrHash.elementID: 4323500928.19>

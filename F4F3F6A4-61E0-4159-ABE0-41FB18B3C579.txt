@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.alfred.asistente'
+  ↪︎Find: Descendants matching type StaticText
+    ↪︎Find: Elements matching predicate 'label MATCHES "(Son las|Es la) .*"'
+      ↪︎Find: First Match
