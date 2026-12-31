@@ -59,7 +59,15 @@ extension CommandParser {
     private static let verbs = deleting.union(removing).union(silencing).union(renaming).union(moving).union(delaying).union(advancing)
     private static let kinds: [String: Item.Kind] = [
         "recordatorio": .reminder, "recordatorios": .reminder, "aviso": .reminder, "avisos": .reminder, "tarea": .reminder, "tareas": .reminder,
-        "evento": .event, "eventos": .event, "alarma": .alarm, "alarmas": .alarm, "despertador": .alarm, "temporizador": .alarm,
+        "notificaciones": .reminder, "citas": .event, "reuniones": .event, "evento": .event, "eventos": .event, "alarma": .alarm, "alarmas": .alarm, "despertador": .alarm, "temporizador": .alarm,
+    ]
+    /// «Los recordatorios», sin decir cuáles, son todos.
+    private static let plurals: Set = ["recordatorios", "avisos", "tareas", "notificaciones", "eventos", "citas", "reuniones", "alarmas"]
+    /// Lo que se añade sin distinguir unos de otros: «los recordatorios que me has puesto».
+    private static let vague: Set = [
+        "que", "tengo", "tenga", "hay", "he", "has", "me", "te", "puesto", "puestos", "puestas", "creado", "creados", "creadas", "hecho", "hechos",
+        "apuntado", "apuntados", "apuntadas", "guardados", "pendientes", "activos", "activas", "ahora", "ya", "antes", "todos", "todas", "mis",
+        "los", "las", "de",
     ]
     private static let alarmNouns: Set = ["alarma", "despertador", "temporizador"]
     private static let orderMakers: Set = [
@@ -121,9 +129,14 @@ extension CommandParser {
         if body.isEmpty, !isPronoun { return nil }
 
         if Self.deleting.contains(verb) || Self.removing.contains(verb) || Self.silencing.contains(verb) {
-            let isAll = ["todos", "todas"].contains(body.first?.key)
-            var query = self.query(in: isAll ? Array(body.dropFirst()) : body)
+            let isAll = ["todos", "todas"].contains(body.first?.key) || body.keys == ["todo"]
+            if isAll { body.removeFirst() }
+            var query = self.query(in: body)
             query.isAll = isAll
+            if query.kind != nil, body.contains(where: { Self.plurals.contains($0.key) }), Self.words(in: query.text).keys.allSatisfy(Self.vague.contains) {
+                query.isAll = true
+                query.text = ""
+            }
             query.isLast = isPronoun
             if Self.silencing.contains(verb), query.kind != .alarm, !isPronoun { return nil }
             query.isSure = Self.deleting.contains(verb) || query.kind != nil || isPronoun
@@ -507,15 +520,43 @@ extension CommandParser {
 
     /// La respuesta a "¿cuál?": "la segunda", "el último", "la de mañana", "el del dentista". Nil si no queda claro.
     public func choice(in text: String, among items: [Item]) -> Item? {
-        let words = Self.words(in: text)
-        let keys = words.keys.filter { !["el", "la", "de", "los", "las", "pues", "numero", "alfred"].contains($0) }
-        if keys.count == 1 {
-            if ["ultimo", "ultima"].contains(keys[0]) { return items.last }
-            let names = [["primero", "primera", "primer", "uno", "1"], ["segundo", "segunda", "dos", "2"], ["tercero", "tercera", "tres", "3"], ["cuarto", "cuarta", "cuatro", "4"]]
-            if let index = names.firstIndex(where: { $0.contains(keys[0]) }), index < items.count { return items[index] }
-        }
+        var words = Self.words(in: text)
+        if words.count > 1, Self.verb(in: words[0].key) != nil { words.removeFirst() }
+        if let index = Self.ordinal(in: words.keys, count: items.count) { return items[index] }
         let found = matches(query(in: words), in: items)
         return found.count == 1 && items.count > 1 ? found[0] : nil
+    }
+
+    /// «Todos», «los dos» o «todos menos el del médico», cuando Alfred ha preguntado cuál. Nil si no habla de varios.
+    public func selection(in text: String, among items: [Item]) -> [Item]? {
+        let words = Self.words(in: text).filter { !["alfred", "por", "favor"].contains($0.key) }
+        let except = words.firstIndex { ["menos", "excepto", "salvo"].contains($0.key) }
+        let keys = Array(words[..<(except ?? words.count)]).keys
+        let isAll = !Set(keys).isDisjoint(with: ["todos", "todas", "todo", "ambos", "ambas"])
+            || (items.count == 2 && [["los", "dos"], ["las", "dos"]].contains(Array(keys.suffix(2))))
+        let others: Set = [
+            "si", "vale", "pues", "quiero", "que", "los", "las", "la", "lo", "mis", "de", "ellos", "ellas", "dos", "todos", "todas", "todo",
+            "ambos", "ambas", "a", "vez", "juntos",
+        ]
+        guard isAll, keys.allSatisfy({ others.contains($0) || Self.kinds[$0] != nil || Self.verb(in: $0) != nil }) else { return nil }
+        guard let except else { return items }
+        guard let kept = choice(in: Array(words[(except + 1)...]).raw, among: items) else { return nil }
+        return items.filter { $0 != kept }
+    }
+
+    /// «Los recordatorios», cuando Alfred pregunta qué borra.
+    public static func kind(in text: String) -> Item.Kind? { words(in: text).lazy.compactMap { kinds[$0.key] }.first }
+
+    /// «El primero», «la segunda», «el último».
+    static func ordinal(in all: [String], count: Int) -> Int? {
+        let small: Set = ["el", "la", "de", "los", "las", "pues", "numero", "alfred", "recordatorio", "evento", "alarma", "cita", "correo", "cuenta"]
+        let keys = all.filter { !small.contains($0) }
+        if keys.count == 1, count > 0 {
+            if ["ultimo", "ultima"].contains(keys[0]) { return count - 1 }
+            let names = [["primero", "primera", "primer", "uno", "1"], ["segundo", "segunda", "dos", "2"], ["tercero", "tercera", "tres", "3"], ["cuarto", "cuarta", "cuatro", "4"]]
+            if let index = names.firstIndex(where: { $0.contains(keys[0]) }), index < count { return index }
+        }
+        return nil
     }
 
     /// Los que más se parecen a lo dicho: con todas sus palabras o, si no hay ninguno, con la mitad. No mira el tipo.

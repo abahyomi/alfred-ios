@@ -25,8 +25,13 @@ const verbs = [deleting, removing, silencing, renaming, moving, delaying, advanc
 
 const kinds = {
   recordatorio: 'task', recordatorios: 'task', aviso: 'task', avisos: 'task', tarea: 'task', tareas: 'task',
-  evento: 'event', eventos: 'event', alarma: 'alarm', alarmas: 'alarm', despertador: 'alarm', temporizador: 'alarm',
+  notificaciones: 'task', evento: 'event', eventos: 'event', citas: 'event', reuniones: 'event', alarma: 'alarm', alarmas: 'alarm', despertador: 'alarm', temporizador: 'alarm',
 };
+/** «Los recordatorios», sin decir cuáles, son todos. */
+const plurals = list('recordatorios avisos tareas notificaciones eventos citas reuniones alarmas');
+/** Lo que se añade sin distinguir unos de otros: «los recordatorios que me has puesto». */
+const vague = list(`que tengo tenga hay he has me te puesto puestos puestas creado creados creadas hecho hechos apuntado apuntados apuntadas guardados
+  pendientes activos activas ahora ya antes todos todas mis los las de`);
 const alarmNouns = list('alarma despertador temporizador');
 const makers = list(`crea creame crear crees pon ponme poner ponerme pongas haz hazme hacer anade anademe anadir agrega agregame agregar
   programa programame programar apunta apuntame apuntar anota anotame anotar agenda agendame agendar activa activame activar`);
@@ -65,8 +70,11 @@ function change(parser, words) {
   if (!body.length && !isPronoun) return null;
 
   if (deleting.has(verb) || removing.has(verb) || silencing.has(verb)) {
-    const isAll = ['todos', 'todas'].includes(body[0]?.key);
-    const result = { ...order('delete'), ...target(parser, isAll ? body.slice(1) : body), isAll, isPronoun };
+    let isAll = ['todos', 'todas'].includes(body[0]?.key) || (body.length === 1 && body[0].key === 'todo');
+    if (isAll) body = body.slice(1);
+    const result = { ...order('delete'), ...target(parser, body), isPronoun };
+    if (result.kind && body.some(({ key }) => plurals.has(key)) && split(result.title).every(({ key }) => vague.has(key))) [isAll, result.title] = [true, ''];
+    result.isAll = isAll;
     if (silencing.has(verb) && result.kind !== 'alarm' && !isPronoun) return null;
     return { ...result, isSure: deleting.has(verb) || result.kind !== null || isPronoun };
   }
@@ -425,12 +433,36 @@ function confirmation(text) {
 
 /** "El primero", "la segunda", "el último". Devuelve la posición o null. */
 function ordinal(text, count) {
-  const keys = keysOf(split(text)).filter((key) => !['el', 'la', 'de', 'los', 'las', 'pues', 'numero', 'alfred'].includes(key));
+  const keys = keysOf(split(text)).filter((key) => !['el', 'la', 'de', 'los', 'las', 'pues', 'numero', 'alfred', 'recordatorio', 'evento', 'alarma', 'cita'].includes(key));
   if (keys.length !== 1) return null;
   if (['ultimo', 'ultima'].includes(keys[0])) return count - 1;
   const names = [['primero', 'primera', 'primer', 'uno', '1'], ['segundo', 'segunda', 'dos', '2'], ['tercero', 'tercera', 'tres', '3'], ['cuarto', 'cuarta', 'cuatro', '4']];
   const index = names.findIndex((each) => each.includes(keys[0]));
   return index >= 0 && index < count ? index : null;
+}
+
+/** «Todos», «los dos» o «todos menos el del médico», cuando Alfred ha preguntado cuál. Devuelve null si no habla de varios. */
+function selection(parser, text, items) {
+  const words = split(text).filter(({ key }) => !['alfred', 'por', 'favor'].includes(key));
+  const except = words.findIndex(({ key }) => ['menos', 'excepto', 'salvo'].includes(key));
+  const keys = keysOf(except < 0 ? words : words.slice(0, except));
+  const isAll = keys.some((key) => ['todos', 'todas', 'todo', 'ambos', 'ambas'].includes(key))
+    || (items.length === 2 && ['los dos', 'las dos'].includes(keys.slice(-2).join(' ')));
+  const others = list('si vale pues quiero que los las la lo mis de ellos ellas dos todos todas todo ambos ambas a la vez juntos');
+  if (!isAll || !keys.every((key) => others.has(key) || Object.hasOwn(kinds, key) || verbIn(key))) return null;
+  if (except < 0) return items;
+  const kept = choose(parser, rawOf(words.slice(except + 1)), items);
+  return kept && items.filter((item) => item !== kept);
+}
+
+/** Uno solo: «la segunda», «el último», «la de mañana», «borra el del dentista». Null si no queda claro. */
+function choose(parser, text, items) {
+  let words = split(text);
+  if (words.length > 1 && verbIn(words[0].key)) words = words.slice(1);
+  const index = ordinal(rawOf(words), items.length);
+  if (index !== null) return items[index];
+  const found = matches(items, target(parser, words), parser.now);
+  return found.length === 1 && items.length > 1 ? found[0] : null;
 }
 
 /** Los que más se parecen a lo dicho: con todas sus palabras o, si no hay ninguno, con la mitad. */
@@ -461,4 +493,7 @@ function hourWords(parser, text) {
   return words;
 }
 
-module.exports = { parseOrder, hourWords, wordsOf: split, newDateFor, tailAmount, confirmation, ordinal, matches, target, alarmTime };
+/** «Los recordatorios», cuando Alfred pregunta qué borra. */
+const kindIn = (text) => split(text).map(({ key }) => (Object.hasOwn(kinds, key) ? kinds[key] : null)).find(Boolean) ?? null;
+
+module.exports = { selection, choose, kindIn, parseOrder, hourWords, wordsOf: split, newDateFor, tailAmount, confirmation, ordinal, matches, target, alarmTime };

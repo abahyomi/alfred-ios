@@ -9,7 +9,7 @@ App nativa en español. Di «Alfred» y tu pregunta, o toca el micrófono, y te 
 | «¿Va a llover mañana?», «¿Qué tiempo hace en Madrid?» | Open-Meteo |
 | «Dame un resumen del día» | Todo lo anterior |
 | «Recuérdame llamar a Ana mañana a las cinco» | Crea el recordatorio y te avisa a su hora |
-| «¿Tengo correos importantes?», «léeme los correos de hoy» | Gmail, con una contraseña de aplicación |
+| «¿Tengo correos importantes?», «léeme los correos de hoy», «mira mi correo del trabajo» | Gmail, con una contraseña de aplicación |
 | «¿Tengo WhatsApps?», «¿quién me ha escrito?» | Las notificaciones de WhatsApp del iPhone (iOS 27) |
 | «Ponme una cita con el dentista el jueves a las 10», «pásala al viernes», «borra la cita» | Crea, cambia o borra eventos en Calendario |
 | «Cambia el recordatorio de regar las plantas a las 12», «marca comprar pan como hecho» | Cambia, borra o completa en Recordatorios |

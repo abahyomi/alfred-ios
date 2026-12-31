@@ -20,6 +20,7 @@ enum Interpreter {
                 Si pide varias cosas, pon una acción por cada una, como mucho cuatro. Si no, pon solo una. \
                 Copia la fecha, la hora y el lugar con las palabras de la persona y no inventes nada: si falta un dato, déjalo vacío. \
                 Si se apoya en lo anterior, completa lo que falta con la conversación. \
+                Lo anterior ya está hecho: si la frase habla de otra cosa, no lo repitas. \
                 Lo que sabes de la persona solo sirve para completar lo que ella nombra, por ejemplo la ciudad en la que vive alguien.
 
                 Ejemplos:
@@ -39,12 +40,13 @@ enum Interpreter {
                 «¿me da tiempo a ir al gimnasio antes de la reunión?»: advice
                 «organízame el día»: advice
                 «¿mañana es buen día para ir a la playa?»: advice
+                «¿eres capaz de hacer cosas distintas?»: help
                 «estoy cansado»: smallTalk
                 «escríbeme una felicitación para mi hermana»: smallTalk
                 """
             let session = LanguageModelSession(instructions: rules)
             var prompt = "Frase: \(text)"
-            if !context.isEmpty { prompt = "Conversación anterior:\n\(context)\n\n\(prompt)" }
+            if !context.isEmpty { prompt = "Conversación anterior, ya atendida:\n\(context)\n\n\(prompt)" }
             let known = notes(facts)
             if !known.isEmpty { prompt = "Lo que sabes de la persona:\n\(known)\n\n\(prompt)" }
             let options = GenerationOptions(temperature: 0)
@@ -130,7 +132,7 @@ private struct Interpretation {
     enum Intent {
         case reminder, newEvent, alarm, alarms, tasks, events, agenda, weather, mail, whatsapp, time, date
         case find, change, delete, complete
-        case advice, tellsFact, generalKnowledge, smallTalk, endConversation, impossible
+        case advice, tellsFact, generalKnowledge, smallTalk, help, endConversation, impossible
     }
 
     @Generable
@@ -145,7 +147,7 @@ private struct Interpretation {
             advice: hay que pensar con sus citas, sus tareas o el tiempo para aconsejarle, comparar u organizarle el día. \
             generalKnowledge: cualquier dato del mundo o explicación. \
             smallTalk: charla, saludos, emociones, chistes, ideas, cuentas, traducir, o escribir y corregir textos. \
-            endConversation: quiere terminar. impossible: pide manejar luces, aparatos u otras apps, llamar por teléfono, comprar o mandar mensajes.
+            help: pregunta por Alfred, qué sabe hacer o si puede hacer algo. endConversation: quiere terminar. impossible: pide manejar luces, aparatos u otras apps, llamar por teléfono, comprar o mandar mensajes.
             """)
         var intent: Intent
         @Guide(description: "Para reminder, newEvent, find, change, delete y complete: el asunto, sin la fecha ni la hora. Por ejemplo, «llamar a Ana». Para tellsFact: el dato con sus palabras. Para generalKnowledge: la pregunta completa")

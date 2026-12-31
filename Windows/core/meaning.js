@@ -16,7 +16,7 @@ const SCHEMA = { type: 'array', minItems: 1, maxItems: 3, items: {
 
 /** Lo que se le manda al modelo. Lo que cambia va al final, para que no tenga que volver a leer lo demás. */
 function request(phrase, { context = '', facts = '' } = {}) {
-  const parts = [facts && `Lo que sabes de la persona:\n${facts}`, context && `Conversación anterior:\n${context}`, `Frase: ${phrase}`];
+  const parts = [facts && `Lo que sabes de la persona:\n${facts}`, context && `Conversación anterior, ya atendida:\n${context}`, `Frase: ${phrase}`];
   return {
     system: RULES, schema: SCHEMA, maxTokens: 260, prompt: parts.filter(Boolean).join('\n\n'),
     examples: EXAMPLES,
@@ -38,6 +38,9 @@ const subject = (phrase) => phrase.split(/\s+/).filter((word) => !fillers.has(no
 const passing = ['hoy', 'ayer', 'anoche', 'ahora', 'semana', 'mes'];
 
 const waking = /^(alarma|despert|despiert|levant|levánt|madrug)/;
+
+const abilities = new Set(['puedes', 'podrias', 'podras', 'sabes', 'sabrias', 'eres']);
+const noting = /^(recor|recuer|record|apunt|anot|avis|acord|acuerd|agend|guard|pon|cre|anad|program|despert|despiert)/;
 
 /** Una acción elegida por el modelo, dicha con una frase que CommandParser entiende. Null si no es algo que hacer. */
 function sentence({ intent, what, when, city }) {
@@ -62,7 +65,12 @@ function meaning(actions, phrase, { context = '', search = null } = {}) {
   // Una alarma no dice para qué es: si hay algo que hacer, es un recordatorio y así no se pierde el asunto.
   const isWaking = [...said].some((word) => waking.test(word));
   actions = actions.map((each) => (each.intent === 'alarm' && !isWaking && each.what && isMostly(each.what, said) ? { ...each, intent: 'reminder' } : each));
+  // Preguntarle si sabe hacer algo no es pedir que lo recuerde.
+  const asksAbility = [...said].map(normalize).some((word) => abilities.has(word)) && ![...said].some((word) => noting.test(normalize(word)));
+  // Si se cambia de tema, a veces repite lo último de lo que se habló.
+  const isRepeated = ({ what }) => said.size > 4 && !wordsIn(what).some((word) => word.length > 2 && isMostly(word, said));
   const planned = actions.filter(({ intent, what, when }) => {
+    if (['reminder', 'newEvent', 'alarm'].includes(intent) && !(when && isMostly(when, said)) && (asksAbility || isRepeated({ what }))) return false;
     if (['change', 'delete', 'complete'].includes(intent)) return what && isMostly(when, heard);
     if (['reminder', 'newEvent'].includes(intent)) return isMostly(what, heard);
     if (intent === 'alarm') return isMostly(when, heard);

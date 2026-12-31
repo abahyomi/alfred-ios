@@ -98,6 +98,12 @@
   ["Recuérdame", "", null, false]
  ],
  "orders": [
+  ["Elimina los recordatorios", {"type": "change", "action": "delete", "kind": "task", "title": "", "isAll": true, "isSure": true}],
+  ["quiero eliminar todos los recordatorios", {"type": "change", "action": "delete", "kind": "task", "title": "", "isAll": true, "isSure": true}],
+  ["borra los recordatorios que me has puesto", {"type": "change", "action": "delete", "kind": "task", "title": "", "isAll": true, "isSure": true}],
+  ["quita mis alarmas", {"type": "change", "action": "delete", "kind": "alarm", "title": "", "isAll": true, "isSure": true}],
+  ["borra las tareas de mañana", {"type": "change", "action": "delete", "kind": "task", "title": "", "day": 1, "isAll": true, "isSure": true}],
+  ["borra el recordatorio de los eventos", {"type": "change", "action": "delete", "kind": "task", "title": "eventos", "isSure": true}],
   ["Crea un evento", {"type": "createEvent"}],
   ["Crea un evento cena con Marta el viernes a las 9 de la noche", {"type": "createEvent", "title": "Cena con Marta", "start": [32, 21, 0], "hasTime": true}],
   ["Crea un evento para mañana a las 5 llamado revisión del coche", {"type": "createEvent", "title": "Revisión del coche", "start": [29, 17, 0], "hasTime": true}],

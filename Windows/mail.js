@@ -9,9 +9,28 @@ class Mail {
   /** settings: { mailAccounts } con lectura y escritura: [{ address, password }]. */
   constructor(settings, { server = GMAIL, seconds = 20 } = {}) { Object.assign(this, { settings, server, seconds }); }
 
-  async answer(query) {
+  /** Las cuentas entre las que hay que preguntar cuál es la del trabajo o la personal. Vacío si ya se sabe. */
+  choices({ place }) {
     const accounts = this.settings.mailAccounts;
-    if (!accounts.length) return 'Aún no tengo ninguna cuenta de correo. Añade tu Gmail en mis ajustes.';
+    if (!place || accounts.some((account) => account.place === place)) return [];
+    const free = accounts.filter((account) => !account.place);
+    // Si las demás ya tienen nombre, la que queda es la que se pide.
+    if (free.length === 1 && accounts.length > 1) {
+      this.setPlace(free[0].address, place);
+      return [];
+    }
+    return free.map(({ address }) => address);
+  }
+
+  setPlace(address, place) {
+    this.settings.mailAccounts = this.settings.mailAccounts.map((account) => (account.address === address ? { ...account, place } : account));
+  }
+
+  async answer(query) {
+    const all = this.settings.mailAccounts;
+    if (!all.length) return 'Aún no tengo ninguna cuenta de correo. Añade tu Gmail en mis ajustes.';
+    const accounts = query.place ? all.filter(({ place }) => place === query.place) : all;
+    if (!accounts.length) return `No tengo vinculado tu correo ${query.place === 'trabajo' ? 'del trabajo' : 'personal'}. Añádelo en mis ajustes.`;
     // Las dos cuentas a la vez. Si una falla, se cuenta la otra.
     const results = await Promise.allSettled(accounts.map(({ address, password }) =>
       this.connect((session) => session.read(address, password, query))));
@@ -26,7 +45,8 @@ class Mail {
     try {
       await this.connect((session) => session.check(address, password));
     } catch (error) { return problem(error, address); }
-    this.settings.mailAccounts = [...this.settings.mailAccounts.filter((account) => account.address !== address), { address, password }];
+    const old = this.settings.mailAccounts.find((account) => account.address === address);
+    this.settings.mailAccounts = [...this.settings.mailAccounts.filter((account) => account !== old && account.address !== address), { ...old, address, password }];
     return null;
   }
 

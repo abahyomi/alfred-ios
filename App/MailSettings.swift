@@ -1,3 +1,4 @@
+import AlfredCore
 import SwiftUI
 
 /// Las cuentas de Gmail, dentro de los ajustes.
@@ -21,6 +22,14 @@ struct MailSettings: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Quitar \(account.address)")
+                }
+                Picker("Para qué la uso", selection: Binding(get: { account.place }, set: { place in
+                    MailStore.set(place, for: account.address)
+                    accounts = MailStore.accounts
+                })) {
+                    Text("Sin decir").tag(MailPlace?.none)
+                    Text("Trabajo").tag(MailPlace?.some(.work))
+                    Text("Personal").tag(MailPlace?.some(.personal))
                 }
             }
             TextField("Dirección de Gmail", text: $address)

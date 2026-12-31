@@ -26,14 +26,43 @@ public struct MailSummary: Equatable, Sendable {
     }
 }
 
+/// Para qué es cada cuenta: «mi correo del trabajo».
+public enum MailPlace: String, Codable, CaseIterable, Sendable {
+    case work = "trabajo", personal
+
+    public var name: String { self == .work ? "del trabajo" : "personal" }
+
+    static func named(in keys: Set<String>) -> MailPlace? {
+        if !keys.isDisjoint(with: ["trabajo", "laboral", "curro", "empresa", "profesional"]) { return .work }
+        return keys.isDisjoint(with: ["personal", "particular", "privado"]) ? nil : .personal
+    }
+
+    /// «La segunda» o «la de ana.perez», entre varias direcciones. Nil si no queda claro.
+    public static func choice(in text: String, among addresses: [String]) -> String? {
+        if addresses.count == 1 { return CommandParser.answer(in: text) == true ? addresses[0] : nil }
+        let keys = CommandParser.words(in: text).map(\.key)
+        if let index = CommandParser.ordinal(in: keys, count: addresses.count) { return addresses[index] }
+        let common: Set = ["gmail", "com", "correo", "cuenta", "trabajo", "personal", "las", "los", "del", "arroba", "punto"]
+        let names = keys.filter { $0.count > 2 && !common.contains($0) }.map { String($0.prefix { $0 != "@" }) }
+        let found = addresses.filter { address in
+            let owner = CommandParser.normalize(String(address.prefix { $0 != "@" }))
+            return names.contains { !$0.isEmpty && owner.contains($0) }
+        }
+        return found.count == 1 ? found[0] : nil
+    }
+}
+
 /// Qué correos se piden. Sin día, los que están sin leer de la última semana.
 public struct MailQuery: Equatable, Sendable {
     public static let cannotWrite = "Solo puedo leerte los correos y los mensajes. No puedo mandarlos ni borrarlos."
 
     public let importantOnly: Bool
     public let isToday: Bool
+    /// De qué cuenta se habla, si hay varias.
+    public let place: MailPlace?
 
-    public init(importantOnly: Bool, isToday: Bool) {
+    public init(importantOnly: Bool, isToday: Bool, place: MailPlace? = nil) {
+        self.place = place
         self.importantOnly = importantOnly
         self.isToday = isToday
     }
@@ -275,7 +304,7 @@ extension CommandParser {
     static let notReading = writing.union(["oficina", "abre", "abren", "cierra", "cierran", "paquete"])
     static let reading: Set = [
         "hay", "nuevo", "nuevos", "importante", "importantes", "lee", "leeme", "leer", "revisa", "mira", "comprueba", "ver", "dime",
-        "ensename", "sin",
+        "ensename", "sin", "ve", "vaya", "mire", "revise", "entra", "consulta",
     ]
 
     /// "Manda un correo a Ana" o "borra ese mensaje". "Borra el recordatorio de mandar un correo" es otra cosa.
@@ -291,6 +320,6 @@ extension CommandParser {
         let set = Set(keys)
         guard !set.isDisjoint(with: mailNames), set.isDisjoint(with: notReading),
               isPersonal || keys.count <= 2 || !set.isDisjoint(with: reading) else { return nil }
-        return MailQuery(importantOnly: set.contains("importante") || set.contains("importantes"), isToday: isToday)
+        return MailQuery(importantOnly: set.contains("importante") || set.contains("importantes"), isToday: isToday, place: .named(in: set))
     }
 }

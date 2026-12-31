@@ -36,8 +36,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Alfred
-        CFBundleShortVersionString: "1.14"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "1.15"
+        CFBundleVersion: "15"
         CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
         UIBackgroundModes: [audio, fetch]

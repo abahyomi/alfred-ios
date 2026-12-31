@@ -51,6 +51,20 @@ final class OrdersTests: XCTestCase {
         }
     }
 
+    func testChoosesSeveral() {
+        let all = [dentist, meeting, team]
+        XCTAssertEqual(parser.selection(in: "todos", among: all), all)
+        XCTAssertEqual(parser.selection(in: "bórralos todos, por favor", among: all), all)
+        XCTAssertEqual(parser.selection(in: "todos menos el dentista", among: all), [meeting, team])
+        XCTAssertEqual(parser.selection(in: "los dos", among: [dentist, team]), [dentist, team])
+        XCTAssertNil(parser.selection(in: "el dentista", among: all))
+        XCTAssertEqual(parser.choice(in: "borra el segundo", among: all), meeting)
+        XCTAssertEqual(parser.parse("bórralos", after: .tasks(.today)), .edit(ItemQuery(kind: .reminder, isLast: true, isAll: true, isSure: true), .delete))
+        XCTAssertEqual(MailPlace.choice(in: "la segunda", among: ["a@gmail.com", "b@gmail.com"]), "b@gmail.com")
+        XCTAssertEqual(MailPlace.choice(in: "la de oficina", among: ["casa@gmail.com", "oficina.ana@gmail.com"]), "oficina.ana@gmail.com")
+        XCTAssertEqual(parser.parse("mira mi correo del trabajo"), .mail(MailQuery(importantOnly: false, isToday: false, place: .work)))
+    }
+
     func testFindsWhatIsMeant() {
         let all = [dentist, meeting, team, light, work]
         func found(_ text: String) -> [String] {

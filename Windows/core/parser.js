@@ -111,7 +111,12 @@ class CommandParser {
   /** Entiende también lo que se apoya en la petición anterior: tras preguntar por el clima, «¿y mañana?» o «¿y en Madrid?». */
   parseAfter(text, previous) {
     const command = this.parse(text);
-    if (command.type !== 'question' || !previous) return command;
+    if (!previous) return command;
+    // Tras oír sus recordatorios, «bórralos» y «borra todo» hablan de ellos.
+    const listed = { tasks: 'task', events: 'event', alarms: 'alarm' }[previous.type];
+    if (command.type === 'change' && command.action === 'delete' && !command.kind && !command.title && listed
+      && (command.isAll || (command.isPronoun && /(los|las)$/.test(split(text).at(-1).key)))) return { ...command, kind: listed, isAll: true };
+    if (command.type !== 'question') return command;
     const words = split(text);
     if (words[0]?.key !== 'y') return command;
     words.shift();

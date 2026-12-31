@@ -6,13 +6,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { equal, deepEqual, match, ok } = require('node:assert/strict');
+const { equal, deepEqual, match, doesNotMatch, ok } = require('node:assert/strict');
 const { Brain } = require('../brain');
 const { meaning, request, INTENTS } = require('../core/meaning');
 const { CommandParser } = require('../core/parser');
 const { clean } = require('../core/talk');
 const { Replies } = require('../replies');
 const { SharedFolder } = require('../shared-folder');
+const { Mail } = require('../mail');
 
 const action = (intent, what = '', when = '', city = '') => ({ intent, what, when, city });
 
@@ -128,4 +129,45 @@ test('una alarma con algo que hacer es un recordatorio', () => {
   const silbido = 'Pega un silbido mañana a las cinco para recoger a la niña';
   equal(meaning([action('alarm', 'recoger a la niña', 'mañana a las cinco')], silbido).sentences[0], 'recuérdame recoger a la niña mañana a las cinco');
   equal(meaning([action('alarm', 'madrugar', 'a las seis')], 'Tengo que madrugar, a las seis').sentences[0], 'pon una alarma a las seis');
+});
+
+test('cambiar de tema no arrastra la orden anterior', async (t) => {
+  const { replies, shared } = setUp(t, ({ schema }) => (schema ? [action('reminder', 'aprender cosas nuevas')] : 'Claro que sí.'));
+  replies.mail = new Mail({ mailAccounts: [{ address: 'casa@gmail.com' }, { address: 'oficina.ana@gmail.com' }] });
+  const accounts = [];
+  replies.mail.connect = async () => { throw new Error('sin red'); };
+  const answer = replies.mail.answer.bind(replies.mail);
+  replies.mail.answer = (query) => { accounts.push(query.place); return answer(query); };
+  const say = async (text) => (await replies.reply(text)).text;
+  const count = () => shared.memory.reminders.filter((each) => !each.isDeleted).length;
+
+  match(await say('¿Puedes aprender cosas nuevas?'), /^Sí, puedo aprender/);
+  match(await say('¿Sabes hacer cosas distintas?'), /./);
+  equal(count(), 0);
+  // Un «recuérdame» a medias no se come lo siguiente.
+  match(await say('Recuérdame'), /Qué quieres/);
+  match(await say('Cuando te diga si hay trabajo, ve a mi correo de trabajo y mira si hay nuevos mensajes'), /hay trabajo/);
+  equal(count(), 0);
+  match(await say('¿Hay trabajo?'), /¿Cuál es tu correo del trabajo: casa@gmail\.com o oficina\.ana@gmail\.com\?/);
+  match(await say('el segundo'), /No he podido leer el correo de oficina\.ana@gmail\.com/);
+  equal(accounts.length, 1);
+  doesNotMatch(await say('hay trabajo'), /casa/);
+
+  for (const each of ['comprar pan', 'llamar a Ana', 'ir al médico', 'regar']) await say(`Recuérdame ${each} mañana a las cinco`);
+  equal(count(), 4);
+  match(await say('Borra los recordatorios'), /¿Borro 4 recordatorios\?/);
+  match(await say('todos menos el del médico'), /¿Borro 3 recordatorios\?/);
+  match(await say('todos'), /He borrado 3/);
+  equal(count(), 1);
+  await say('Recuérdame llamar a Luis mañana');
+  match(await say('¿Qué tiempo hace mañana a las seis?'), /./);
+  for (const each of ['llamar a Eva', 'llamar a Pepe']) await say(`Recuérdame ${each} mañana a las cinco`);
+  match(await say('borra lo de llamar'), /¿Cuál\?/);
+  match(await say('todos'), /¿Borro 3 recordatorios\?/);
+  match(await say('sí'), /He borrado 3/);
+  await say('Recuérdame sacar la basura mañana a las cinco');
+  await say('mis tareas de mañana');
+  match(await say('bórralos todos'), /¿Borro 2 recordatorios\?/);
+  match(await say('no'), /no borro nada/);
+  match(await say('borra todo'), /¿Borro 2 |¿Qué borro/);
 });

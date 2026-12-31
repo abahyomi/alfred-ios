@@ -104,7 +104,11 @@ public struct Lessons {
     /// También sirven para pedir recordatorios.
     private static let remembering = ["recuerda", "acuerdate de", "no olvides", "no te olvides de"]
     private static let conditions = ["cada vez que", "siempre que", "cuando", "si"]
-    private static let sayings: Set = ["diga", "digo", "pida", "pido", "oigas", "escuches"]
+    /// Lo que puede ir antes de «cuando diga…».
+    private static let wishes = ["quiero que", "me gustaria que", "necesito que", "a partir de ahora", "que"]
+    private static let sayings: Set = ["diga", "digo", "pida", "pido", "pregunte", "pregunto", "mencione", "oigas", "escuches"]
+    /// Con esto se le pregunta a Alfred si sabe hacer algo.
+    private static let able: Set = ["puedes", "podrias", "podras", "sabes", "sabrias", "capaz", "capacidad", "vas"]
     private static let statives: Set = [
         "es", "son", "era", "llama", "llaman", "llamo", "vive", "viven", "vivo", "gusta", "gustan", "encanta", "encantan", "trabaja", "trabajo",
         "tiene", "tienen", "soy", "nacio", "naci", "estudia", "odio", "prefiero", "cumple", "cumplo", "significa", "esta", "estan",
@@ -123,7 +127,13 @@ public struct Lessons {
 
         if keys.count < 9, ["has aprendido", "te he ensenado", "sabes de mi", "sabes sobre mi", "recuerdas de mi"].contains(where: { Self.has(keys, $0) }),
            ["que", "cuantas", "dime", "cuentame", "ensename", "lo"].contains(first) || keys.starts(with: ["todo", "lo"]) { return .list }
-        if keys.count < 8, Self.has(keys, "aprender") || Self.has(keys, "ensenarte"), ["puedes", "puedo", "sabes", "como", "podrias", "quiero"].contains(first) { return .howTo }
+        if keys.count < 8, keys.contains("ensenarte"), ["puedo", "como", "podria", "quiero"].contains(first) { return .howTo }
+        // «¿Puedes aprender cosas nuevas?» pregunta por él; «¿puedes aprender que…?» ya le enseña algo.
+        if let learn = keys.firstIndex(where: { $0 == "aprender" || $0 == "aprendes" }), keys.count < 16,
+           !["recuerdame", "avisame", "apunta", "apuntame"].contains(first), keys[learn] == "aprendes" || keys[..<learn].contains(where: Self.able.contains) {
+            guard keys.dropFirst(learn + 1).first == "que" else { return .howTo }
+            pieces.replaceSubrange(0...learn, with: [Piece(raw: "aprende", key: "aprende", pauses: false)])
+        }
 
         if ["olvida", "olvidate", "desaprende"].contains(first) {
             pieces.removeFirst()
@@ -196,12 +206,15 @@ public struct Lessons {
 
     private func order(_ all: [Piece], isTeaching: Bool) -> LessonRequest? {
         var pieces = all
+        while Self.drop(Self.wishes, from: &pieces) {}
         guard Self.drop(Self.conditions, from: &pieces) else { return nil }
         while Self.drop(["yo", "te"], from: &pieces) {}
         guard let first = pieces.first, Self.sayings.contains(first.key) else { return nil }
         pieces.removeFirst()
         _ = Self.drop(["la palabra", "la frase", "algo como"], from: &pieces)
         guard !pieces.isEmpty else { return .howTo }
+        // «Cuando te diga si hay trabajo»: lo que dirá es «¿hay trabajo?».
+        if pieces.count > 1, !pieces[0].pauses, ["si", "que"].contains(pieces[0].raw.lowercased()) { pieces.removeFirst() }
         let split = pieces.dropLast().firstIndex(where: \.pauses).map { $0 + 1 }
             ?? pieces.indices.dropFirst().first { Self.startsAction(pieces[$0...].map(\.key)) }
         guard let split else { return .order(trigger: Self.join(pieces), action: "") }
@@ -214,6 +227,7 @@ public struct Lessons {
         "di", "dime", "responde", "respondeme", "contesta", "contestame", "haz", "hazme", "pon", "ponme", "busca", "buscame", "recuerdame",
         "avisame", "lee", "leeme", "dame", "cuentame", "crea", "creame", "apunta", "apuntame", "anade", "ensename", "abre", "enciende", "apaga",
         "manda", "llama", "borra", "cancela", "cambia", "quita", "elimina", "reproduce", "cierra", "envia", "escribe",
+        "ve", "mira", "mirame", "revisa", "comprueba", "consulta",
     ]
     /// Las otras formas de mandar, con y sin "me": "quiero que me digas", "tú me dices".
     private static let forms: [String: (String, String)] = {
@@ -224,14 +238,19 @@ public struct Lessons {
             ("recuerdes recuerdas", "recuérdame", "recuérdame"), ("avises avisas", "avísame", "avísame"), ("cuentes cuentas", "cuéntame", "cuéntame"),
             ("des das", "dame", "dame"), ("crees creas", "crea", "créame"), ("apuntes apuntas", "apunta", "apúntame"), ("abras abres", "abre", "ábreme"),
             ("borres borras", "borra", "borra"), ("enciendas enciendes", "enciende", "enciende"), ("apagues apagas", "apaga", "apaga"),
+            // «Valla» es como se escribe muchas veces.
+            ("vayas vaya valla vallas", "ve", "ve"), ("mires mire veas vea", "mira", "mira"), ("revises revise", "revisa", "revisa"),
+            ("compruebes compruebe", "comprueba", "comprueba"), ("consultes consulte", "consulta", "consulta"),
         ] { for key in keys.split(separator: " ") { forms[String(key)] = (plain, mine) } }
         return forms
     }()
+    /// Estas mandan aunque no lleven «quiero que»: «cuando diga X, vayas a mi correo».
+    private static let going: Set = ["vayas", "vaya", "valla", "vallas", "mires", "mire", "revises", "revise", "compruebes", "consultes"]
     private static let duties = ["entonces", "tu", "quiero que", "tienes que", "debes", "has de"]
 
     private static func startsAction(_ keys: [String]) -> Bool {
         guard let first = keys.first else { return false }
-        if imperatives.contains(first) || ["entonces", "tu"].contains(first) { return true }
+        if imperatives.contains(first) || going.contains(first) || ["entonces", "tu"].contains(first) { return true }
         if keys.starts(with: ["quiero", "que"]) || keys.starts(with: ["tienes", "que"]) { return true }
         return first == "me" && keys.count > 1 && forms[keys[1]] != nil
     }
@@ -271,6 +290,11 @@ public struct Lessons {
         var parts: [[Piece]] = []
         for (chunk, link) in zip(chunks, links) {
             if chunk.isEmpty { continue }
+            // «Ve a mi correo y mira si hay mensajes nuevos» es una sola cosa, no el correo y los WhatsApp.
+            if let last = parts.last, isSameMail(last, chunk) {
+                parts[parts.count - 1] += link + chunk
+                continue
+            }
             if let last = parts.last {
                 let isSpeech = if case .say = step(last) { true } else { false }
                 let isRequest = if case .ask = step(chunk) { true } else { false }
@@ -282,6 +306,17 @@ public struct Lessons {
             parts.append(chunk)
         }
         return parts.map(step)
+    }
+
+    private static let mailTail: Set = [
+        "mira", "mire", "mires", "ve", "vea", "veas", "dime", "digas", "me", "si", "hay", "tengo", "algo", "alguno", "nuevo", "nuevos", "nueva",
+        "correo", "correos",
+    ]
+
+    private func isSameMail(_ last: [Piece], _ next: [Piece]) -> Bool {
+        let keys = next.map(\.key)
+        guard case .mail = parser.parse(Self.join(last)), !keys.contains(where: { $0.hasPrefix("whats") || $0.hasPrefix("wasap") || $0.hasPrefix("guasap") }) else { return false }
+        return parser.parse(Self.imperative(next)) == .chats || keys.allSatisfy(Self.mailTail.contains)
     }
 
     private func step(_ pieces: [Piece]) -> LessonStep {
@@ -310,6 +345,34 @@ public struct Lessons {
         }
     }
 
+    // MARK: - Cambiar de tema
+
+    private static let openers: Set = [
+        "que", "cual", "cuales", "mi", "mis", "tengo", "dime", "leeme", "ensename", "dame", "hay", "cuantos", "cuantas", "mira", "lee", "revisa",
+        "comprueba", "ve",
+    ]
+
+    /// Si es una petición nueva y no la respuesta a lo que Alfred acaba de preguntar.
+    public func changesTopic(_ text: String) -> Bool {
+        guard let first = Self.pieces(text).first?.key else { return false }
+        switch request(in: text) {
+        case nil, .fact(_, isSure: false): break
+        default: return true
+        }
+        let command = parser.parse(text)
+        if case .edit(let query, let change) = command { return query.kind != nil || query.isAll || (query.isLast && change == .delete) }
+        // «¿Qué quieres que te recuerde?» «Mirar el correo».
+        if first.range(of: "..(ar|er|ir)(me|le|lo|la|les|los|las)?$", options: .regularExpression) != nil { return false }
+        let asks = text.contains("?") || text.contains("¿")
+        switch command {
+        case .question: return CommandParser.isClearQuestion(text) || (asks && parser.reminderDate(in: text, day: nil) == nil) || Self.able.contains(first)
+        case .tasks, .events, .summary, .weather, .mail, .chats: return Self.openers.contains(first) && (asks || parser.isCertain(command, for: text))
+        case .createReminder(let title, _, _): return !title.isEmpty
+        case .alarms, .time, .date, .help, .cannotWrite, .createAlarm, .greeting: return true
+        default: return false
+        }
+    }
+
     // MARK: - Encontrar lo aprendido
 
     /// Una orden no puede llamarse como lo que hace falta para hablar con Alfred: "sí", "para", "gracias".
@@ -329,6 +392,7 @@ public struct Lessons {
             pieces.removeLast()
             if last == "favor", pieces.last?.key == "por" { pieces.removeLast() }
         }
+        if pieces.count > 1, pieces[0].raw.lowercased() == "si" { pieces.removeFirst() }
         var short = pieces
         while short.count > 1, drop(["activa", "activar", "ejecuta", "pon", "el", "la"], from: &short) {}
         return short.map(\.key)

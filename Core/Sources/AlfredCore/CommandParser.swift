@@ -13,7 +13,23 @@ public struct CommandParser {
     /// Entiende también lo que se apoya en la petición anterior: tras preguntar por el clima, «¿y mañana?» o «¿y en Madrid?».
     public func parse(_ text: String, after previous: Command?) -> Command {
         let command = parse(text)
-        guard case .question = command, let previous else { return command }
+        guard let previous else { return command }
+        // Tras oír sus recordatorios, «bórralos» y «borra todo» hablan de ellos.
+        if case .edit(var query, .delete) = command, query.kind == nil, query.text.isEmpty {
+            let listed: Item.Kind? = switch previous {
+            case .tasks: .reminder
+            case .events: .event
+            case .alarms: .alarm
+            default: nil
+            }
+            let last = Self.words(in: text).last?.key ?? ""
+            if listed != nil, query.isAll || (query.isLast && (last.hasSuffix("los") || last.hasSuffix("las"))) {
+                query.kind = listed
+                query.isAll = true
+                return .edit(query, .delete)
+            }
+        }
+        guard case .question = command else { return command }
         var words = Self.words(in: text)
         guard words.first?.key == "y" else { return command }
         words.removeFirst()

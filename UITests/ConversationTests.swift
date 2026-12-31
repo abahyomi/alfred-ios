@@ -127,6 +127,20 @@ final class ConversationTests: XCTestCase {
         ask("sí", expecting: "Olvidado")
     }
 
+    /// Lo que pasó de verdad: preguntar algo, enseñarle una orden y borrar todo, sin que una cosa se mezcle con la otra.
+    func testChangesTopic() {
+        launch(hearing: "")
+        ask("¿Puedes aprender cosas nuevas?", expecting: "Sí, puedo aprender")
+        ask("Recuérdame", expecting: "¿Qué quieres que te recuerde")
+        ask("Cuando te diga si hay trabajo, ve a mi correo del trabajo y mira si hay nuevos mensajes", expecting: "Cuando digas «hay trabajo», haré esto")
+        ask("¿Hay trabajo?", expecting: "Aún no tengo ninguna cuenta de correo")
+        ask("Recuérdame comprar pan mañana a las cinco", expecting: "Te recordaré «Comprar pan»", meanwhile: allowNotifications)
+        ask("Recuérdame llamar a Ana mañana a las seis", expecting: "Te recordaré «Llamar a Ana»")
+        ask("Elimina los recordatorios", expecting: "¿Borro \\d+ recordatorios")
+        ask("todos", expecting: "He borrado \\d+ recordatorios")
+        capture("17-cambia-de-tema")
+    }
+
     /// El simulador no siempre pregunta por el permiso de las alarmas: basta con que se ponga o lo explique.
     func testSetsAlarm() {
         launch(hearing: "")

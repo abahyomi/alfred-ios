@@ -1,6 +1,8 @@
 'use strict';
 // Lee Gmail por IMAP, sin marcar, mover ni borrar nada, y redacta la respuesta. Equivale a Mail.swift.
 const { startOfDay } = require('./dates');
+const { words: split, normalize } = require('./text');
+const { confirmation, ordinal } = require('./orders');
 
 const SHOWN = 5;
 const list = (text) => text.split(' ');
@@ -9,13 +11,16 @@ const WRITING = list('manda mandar mandale envia enviar enviale escribe escribir
   + 'borra borrar elimina eliminar');
 const OTHERS = [...WRITING, ...list('oficina abre abren cierra cierran paquete')];
 const CANNOT_WRITE = 'Solo puedo leerte los correos y los mensajes. No puedo mandarlos ni borrarlos.';
-const READING = list('hay nuevo nuevos importante importantes lee leeme leer revisa mira comprueba ver dime ensename sin');
+const READING = list('hay nuevo nuevos importante importantes lee leeme leer revisa mira comprueba ver dime ensename sin ve vaya mire revise entra consulta');
+/** De qué cuenta se habla, si hay varias: «mi correo del trabajo». */
+const PLACES = { trabajo: list('trabajo laboral curro empresa profesional'), personal: list('personal particular privado') };
 
 /** "¿Tengo correos importantes?" sí; "manda un correo a Ana" o "¿a qué hora abre Correos?", no. */
 function mailQuery(keys, isPersonal, isToday) {
   const has = (words) => words.some((word) => keys.includes(word));
   if (!has(NAMES) || has(OTHERS) || !(isPersonal || keys.length <= 2 || has(READING))) return null;
-  return { type: 'mail', importantOnly: has(['importante', 'importantes']), isToday };
+  const place = Object.keys(PLACES).find((each) => has(PLACES[each]));
+  return { type: 'mail', importantOnly: has(['importante', 'importantes']), isToday, ...(place && { place }) };
 }
 
 const CHATS = list('whatsapp whatsapps whats wasap wasaps wasapp guasap guasaps guasa mensaje mensajes');
@@ -40,6 +45,17 @@ class MailError extends Error {
     super(kind);
     this.kind = kind;
   }
+}
+
+/** «La segunda» o «la de ana.perez», entre varias direcciones. Null si no queda claro. */
+function chooseAddress(text, addresses) {
+  const keys = split(text).map(({ key }) => key);
+  if (addresses.length === 1) return confirmation(text) ? addresses[0] : null;
+  const index = ordinal(text.replace(/correo|cuenta/gi, ''), addresses.length);
+  if (index !== null) return addresses[index];
+  const names = keys.filter((key) => key.length > 2 && !['gmail', 'com', 'correo', 'cuenta', 'trabajo', 'personal', 'las', 'los', 'del', 'arroba', 'punto'].includes(key));
+  const found = addresses.filter((address) => names.some((key) => normalize(address.split('@')[0]).includes(key.split('@')[0])));
+  return found.length === 1 ? found[0] : null;
 }
 
 // MARK: Texto
@@ -230,4 +246,4 @@ const mailReply = (query, accounts) => accounts.map((account) => {
   return accounts.length > 1 ? `En ${account.address.split('@')[0]}, ${text}` : text[0].toUpperCase() + text.slice(1);
 }).join(' ');
 
-module.exports = { MailSession, MailError, mailQuery, mailReply, asksForChats, asksToWrite, CANNOT_WRITE, tellChats };
+module.exports = { chooseAddress, MailSession, MailError, mailQuery, mailReply, asksForChats, asksToWrite, CANNOT_WRITE, tellChats };

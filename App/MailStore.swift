@@ -7,13 +7,16 @@ import Security
 struct MailAccount: Codable, Equatable, Identifiable {
     let address: String
     let password: String
+    var place: MailPlace?
     var id: String { address }
 }
 
 enum MailStore {
     static func answer(_ query: MailQuery) async -> String {
-        let accounts = accounts
-        guard !accounts.isEmpty else { return "Aún no tengo ninguna cuenta de correo. Añade tu Gmail en mis ajustes." }
+        let all = accounts
+        guard !all.isEmpty else { return "Aún no tengo ninguna cuenta de correo. Añade tu Gmail en mis ajustes." }
+        let accounts = query.place.map { place in all.filter { $0.place == place } } ?? all
+        guard !accounts.isEmpty else { return "No tengo vinculado tu correo \(query.place?.name ?? ""). Añádelo en mis ajustes o dime allí cuál es." }
         // Las dos cuentas a la vez. Si una falla, se cuenta la otra.
         let results = await withTaskGroup(of: (Int, Result<MailSummary, MailError>).self) { group in
             for (index, account) in accounts.enumerated() {
@@ -40,8 +43,29 @@ enum MailStore {
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let result = await connect { try await $0.check(address: address, password: password) }
         if case .failure(let error) = result { return text(error, address: address) }
-        let account = MailAccount(address: address, password: password)
+        let account = MailAccount(address: address, password: password, place: accounts.first { $0.address == address }?.place)
         return save(accounts.filter { $0.address != address } + [account]) ? nil : "No se ha podido guardar la cuenta. Inténtalo de nuevo."
+    }
+
+    /// Las cuentas entre las que hay que preguntar cuál es la del trabajo o la personal. Vacío si ya se sabe.
+    static func choices(for place: MailPlace) -> [String] {
+        let all = accounts
+        guard !all.contains(where: { $0.place == place }) else { return [] }
+        let free = all.filter { $0.place == nil }.map(\.address)
+        // Si las demás ya tienen nombre, la que queda es la que se pide.
+        if free.count == 1, all.count > 1 {
+            set(place, for: free[0])
+            return []
+        }
+        return free
+    }
+
+    static func set(_ place: MailPlace?, for address: String) {
+        _ = save(accounts.map { account in
+            var account = account
+            if account.address == address { account.place = place }
+            return account
+        })
     }
 
     static func remove(_ account: MailAccount) { _ = save(accounts.filter { $0 != account }) }

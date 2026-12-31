@@ -43,6 +43,8 @@ final class LessonsTests: XCTestCase {
         for (text, value) in pairs("corrections") { XCTAssertEqual(lessons.correction(in: text), value as? String, text) }
         for text in json["badTriggers"] as! [String] { XCTAssertFalse(lessons.canBeTrigger(text), text) }
         for text in json["goodTriggers"] as! [String] { XCTAssertTrue(lessons.canBeTrigger(text), text) }
+        for text in json["topics"] as! [String] { XCTAssertTrue(lessons.changesTopic(text), text) }
+        for text in json["answers"] as! [String] { XCTAssertFalse(lessons.changesTopic(text), text) }
     }
 
     func testRemembers() {

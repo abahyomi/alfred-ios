@@ -6,7 +6,7 @@ const { ReplyBuilder, HELP } = require('./core/reply');
 const orders = require('./core/orders');
 const { interval, addDays } = require('./core/dates');
 const { pendingTasks, knownEvents, nextRing } = require('./core/memory');
-const { CANNOT_WRITE, tellChats } = require('./core/mail');
+const { CANNOT_WRITE, tellChats, chooseAddress } = require('./core/mail');
 const { request, meaning } = require('./core/meaning');
 const talk = require('./core/talk');
 const { AssistantError } = require('./online');
@@ -90,7 +90,9 @@ class Replies {
     if (this.pendingReminder) {
       const pending = this.pendingReminder;
       this.pendingReminder = null;
-      const when = parser.reminderDate(question, pending.due);
+      // «¿Qué tengo mañana?» no dice cuándo es el recordatorio, aunque lleve una fecha.
+      const isNew = lessons.changesTopic(parser, question);
+      const when = isNew ? null : parser.reminderDate(question, pending.due);
       if (when) return { text: this.setTime(pending, when.date, when.hasTime) };
       const refusal = CommandParser.refusal(question);
       if (refusal === 'noNotice') return { text: 'Vale, lo dejo apuntado sin aviso.' };
@@ -105,9 +107,12 @@ class Replies {
     const waiting = this.current;
     this.asked = null;
     if (waiting) {
-      const text = this.answerTo(waiting, question, parser, builder);
+      const text = await this.answerTo(waiting, question, parser, builder);
       if (text) return { text };
     }
+
+    // Ha dejado a medias lo anterior: que no se mezcle con lo nuevo.
+    if (this.unfinishedRequest && lessons.changesTopic(parser, question)) this.unfinishedRequest = null;
 
     const taught = this.teacher.answer(question, parser);
     if (taught) return { text: taught };
@@ -255,7 +260,7 @@ class Replies {
         return { text };
       }
       case 'cannotWrite': return { text: CANNOT_WRITE };
-      case 'mail': return { text: await this.mail.answer(command) };
+      case 'mail': return { text: await this.readMail(command) };
       case 'createReminder': return { text: this.create(command, question) };
       case 'createEvent': return { text: this.createEvent(command, builder) };
       case 'createAlarm': return { text: this.createAlarm(command, builder) };
@@ -273,6 +278,14 @@ class Replies {
         return found;
       }
     }
+  }
+
+  async readMail(query) {
+    const choices = this.mail.choices?.(query) ?? [];
+    if (!choices.length) return this.mail.answer(query);
+    const name = query.place === 'trabajo' ? 'del trabajo' : 'personal';
+    return this.ask(choices.length === 1 ? `Solo tengo vinculado ${choices[0]}. ¿Es tu correo ${name}?` : `¿Cuál es tu correo ${name}: ${choices.join(' o ')}? Solo te lo pregunto esta vez.`,
+      { type: 'mail', query, choices });
   }
 
   // MARK: Recordatorios
@@ -379,13 +392,13 @@ class Replies {
   change(order, parser, builder) {
     const all = this.items();
     const ofKind = order.kind ? all.filter((item) => item.kind === order.kind) : all;
-    if (order.isPronoun && !order.title) {
+    if (order.isPronoun && !order.title && !order.isAll) {
       const last = this.lastItem && all.find((item) => item.kind === this.lastItem.kind && item.id === this.lastItem.id);
       return last ? this.apply(order, [last], parser, builder) : 'No sé a qué te refieres. Dime su nombre, por favor.';
     }
     if (order.isAll) {
       const found = orders.matches(ofKind, order, this.now());
-      if (!order.kind) return 'Dime si quieres borrar los recordatorios, los eventos o las alarmas.';
+      if (!order.kind) return this.ask('¿Qué borro: los recordatorios, los eventos o las alarmas?', { type: 'kind', order });
       if (!found.length) return builder.notFound(order);
       if (order.kind === 'event' && order.day === null) return 'Son muchos eventos de golpe. Dime de qué día los borro.';
       return this.apply(order, found.slice(0, LONGEST_ALL), parser, builder);
@@ -450,16 +463,33 @@ class Replies {
     const isStop = parser.parse(text).type === 'stop';
     if (answer === false) return waiting.type === 'delete' ? 'Vale, no borro nada.' : 'Vale, lo dejo como está.';
     if (isStop) return null;
+    const command = parser.parse(text);
+    // «Todos», pero no «borra todas las alarmas», que es otra petición.
+    const many = ['which', 'delete'].includes(waiting.type) && waiting.items.length > 1
+      && !(command.type === 'change' && command.kind && command.kind !== waiting.items[0].kind) && orders.selection(parser, text, waiting.items);
+    if (!many && waiting.type !== 'which' && lessons.changesTopic(parser, text)
+      && !(waiting.type === 'kind' && command.kind)) return null;
     switch (waiting.type) {
+      case 'mail': {
+        const address = chooseAddress(text, waiting.choices);
+        if (!address) return null;
+        this.mail.setPlace(address, waiting.query.place);
+        return this.mail.answer(waiting.query);
+      }
+      case 'kind': {
+        const kind = orders.kindIn(text);
+        return kind && this.change({ ...waiting.order, kind }, parser, builder);
+      }
       case 'delete':
-        if (!answer) return null;
+        if (many && many.length < waiting.items.length) return this.apply({ action: 'delete' }, many, parser, builder);
+        if (!answer && !many) return null;
         for (const item of waiting.items) this.save(item, { isDeleted: true });
         return builder.deleted(waiting.items) + (waiting.items[0].kind === 'alarm' ? '' : this.arrival('cambio'));
       case 'which': {
-        const index = orders.ordinal(text, waiting.items.length);
-        const found = index === null ? orders.matches(waiting.items, orders.target(parser, orders.wordsOf(text)), this.now()) : [waiting.items[index]];
-        if (found.length === waiting.items.length) return null;
-        return found.length === 1 ? this.apply(waiting.order, found, parser, builder) : null;
+        if (many?.length && waiting.order.action === 'delete') return this.apply(waiting.order, many, parser, builder);
+        if (many) return this.ask('Eso solo puedo hacerlo de uno en uno. ¿Cuál?', waiting);
+        const found = orders.choose(parser, text, waiting.items);
+        return found ? this.apply(waiting.order, [found], parser, builder) : null;
       }
       case 'edit': {
         const name = /^\s*(?:que se llame|ll[aá]mal[oa]|se llama|ponle)\s+(.+)$/iu.exec(text)?.[1].replace(/[.!]+$/, '');

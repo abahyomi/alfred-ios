@@ -12,7 +12,9 @@ const teaching = [
 /** También sirven para pedir recordatorios. */
 const remembering = ['recuerda', 'acuerdate de', 'no olvides', 'no te olvides de'];
 const conditions = ['cada vez que', 'siempre que', 'cuando', 'si'];
-const sayings = new Set(['diga', 'digo', 'pida', 'pido', 'oigas', 'escuches']);
+/** Lo que puede ir antes de «cuando diga…». */
+const wishes = ['quiero que', 'me gustaria que', 'necesito que', 'a partir de ahora', 'que'];
+const sayings = new Set(['diga', 'digo', 'pida', 'pido', 'pregunte', 'pregunto', 'mencione', 'oigas', 'escuches']);
 const statives = new Set([
   'es', 'son', 'era', 'llama', 'llaman', 'llamo', 'vive', 'viven', 'vivo', 'gusta', 'gustan', 'encanta', 'encantan', 'trabaja', 'trabajo', 'tiene',
   'tienen', 'soy', 'nacio', 'naci', 'estudia', 'odio', 'prefiero', 'cumple', 'cumplo', 'significa', 'esta', 'estan',
@@ -21,7 +23,7 @@ const anniversaries = new Set(['cumpleanos', 'cumple', 'aniversario', 'santo', '
 const imperatives = new Set([
   'di', 'dime', 'responde', 'respondeme', 'contesta', 'contestame', 'haz', 'hazme', 'pon', 'ponme', 'busca', 'buscame', 'recuerdame', 'avisame',
   'lee', 'leeme', 'dame', 'cuentame', 'crea', 'creame', 'apunta', 'apuntame', 'anade', 'ensename', 'abre', 'enciende', 'apaga', 'manda', 'llama',
-  'borra', 'cancela', 'cambia', 'quita', 'elimina', 'reproduce', 'cierra', 'envia', 'escribe',
+  'borra', 'cancela', 'cambia', 'quita', 'elimina', 'reproduce', 'cierra', 'envia', 'escribe', 've', 'mira', 'mirame', 'revisa', 'comprueba', 'consulta',
 ]);
 /** Las otras formas de mandar, con y sin «me»: «quiero que me digas», «tú me dices». */
 const forms = new Map([
@@ -42,8 +44,18 @@ const forms = new Map([
   ['borres borras', 'borra', 'borra'],
   ['enciendas enciendes', 'enciende', 'enciende'],
   ['apagues apagas', 'apaga', 'apaga'],
+  // «Valla» es como se escribe muchas veces.
+  ['vayas vaya valla vallas', 've', 've'],
+  ['mires mire veas vea', 'mira', 'mira'],
+  ['revises revise', 'revisa', 'revisa'],
+  ['compruebes compruebe', 'comprueba', 'comprueba'],
+  ['consultes consulte', 'consulta', 'consulta'],
 ].flatMap(([keys, plain, mine]) => keys.split(' ').map((key) => [key, { plain, mine }])));
+/** Estas mandan aunque no lleven «quiero que»: «cuando diga X, vayas a mi correo». */
+const going = new Set('vayas vaya valla vallas mires mire revises revise compruebes consultes'.split(' '));
 const duties = ['entonces', 'tu', 'quiero que', 'tienes que', 'debes', 'has de'];
+/** Con esto se le pregunta a Alfred si sabe hacer algo. */
+const able = new Set(['puedes', 'podrias', 'podras', 'sabes', 'sabrias', 'capaz', 'capacidad', 'vas']);
 const asking = new Set(['que', 'quien', 'quienes', 'como', 'cual', 'cuales', 'cuando', 'donde', 'cuanto', 'cuantos', 'cuanta', 'cuantas']);
 const empty = new Set([
   'que', 'cual', 'cuales', 'quien', 'quienes', 'como', 'cuando', 'donde', 'cuanto', 'cuantos', 'cuantas', 'es', 'son', 'era', 'esta', 'estan', 'de',
@@ -99,8 +111,14 @@ function lessonRequest(parser, text) {
 
   if (keys.length < 9 && ['has aprendido', 'te he ensenado', 'sabes de mi', 'sabes sobre mi', 'recuerdas de mi'].some((each) => has(keys, each))
     && (['que', 'cuantas', 'dime', 'cuentame', 'ensename', 'lo'].includes(keys[0]) || starts(keys, 'todo lo'))) return { type: 'list' };
-  if (keys.length < 8 && (keys.includes('aprender') || keys.includes('ensenarte'))
-    && ['puedes', 'puedo', 'sabes', 'como', 'podrias', 'quiero'].includes(keys[0])) return { type: 'howTo' };
+  if (keys.length < 8 && keys.includes('ensenarte') && ['puedo', 'como', 'podria', 'quiero'].includes(keys[0])) return { type: 'howTo' };
+  // «¿Puedes aprender cosas nuevas?» pregunta por él; «¿puedes aprender que…?» ya le enseña algo.
+  const learn = keys.findIndex((key) => key === 'aprender' || key === 'aprendes');
+  if (learn >= 0 && keys.length < 16 && !['recuerdame', 'avisame', 'apunta', 'apuntame'].includes(keys[0])
+    && (keys[learn] === 'aprendes' || keys.slice(0, learn).some((key) => able.has(key)))) {
+    if (keys[learn + 1] !== 'que') return { type: 'howTo' };
+    pieces.splice(0, learn + 1, { raw: 'aprende', key: 'aprende', pauses: false });
+  }
 
   if (['olvida', 'olvidate', 'desaprende'].includes(keys[0])) {
     pieces.shift();
@@ -164,12 +182,15 @@ function meaning(parser, pieces) {
 
 function orderIn(all) {
   const pieces = [...all];
+  while (drop(wishes, pieces));
   if (!drop(conditions, pieces)) return null;
   while (drop(['yo', 'te'], pieces));
   if (!sayings.has(pieces[0]?.key)) return null;
   pieces.shift();
   drop(['la palabra', 'la frase', 'algo como'], pieces);
   if (!pieces.length) return { type: 'howTo' };
+  // «Cuando te diga si hay trabajo»: lo que dirá es «¿hay trabajo?».
+  if (pieces.length > 1 && !pieces[0].pauses && ['si', 'que'].includes(pieces[0].raw.toLowerCase())) pieces.shift();
   let split = pieces.slice(0, -1).findIndex(({ pauses }) => pauses) + 1;
   if (!split) split = pieces.findIndex((_, index) => index > 0 && startsAction(keysOf(pieces.slice(index))));
   if (split < 1) return { type: 'order', trigger: join(pieces), action: '' };
@@ -179,7 +200,7 @@ function orderIn(all) {
 // MARK: Lo que tiene que hacer
 
 function startsAction(keys) {
-  return imperatives.has(keys[0]) || ['entonces', 'tu'].includes(keys[0]) || starts(keys, 'quiero que') || starts(keys, 'tienes que')
+  return imperatives.has(keys[0]) || going.has(keys[0]) || ['entonces', 'tu'].includes(keys[0]) || starts(keys, 'quiero que') || starts(keys, 'tienes que')
     || (keys[0] === 'me' && forms.has(keys[1]));
 }
 
@@ -212,11 +233,19 @@ function stepsOf(parser, action) {
   const parts = [];
   for (const { link, words } of chunks.filter((each) => each.words.length)) {
     const last = parts.at(-1);
-    if (last && !startsAction(keysOf(words)) && (stepOf(parser, last)[0] === 'say' || stepOf(parser, words)[0] !== 'ask')) last.push(...link, ...words);
+    // «Ve a mi correo y mira si hay mensajes nuevos» es una sola cosa, no el correo y los WhatsApp.
+    if (last && isSameMail(parser, last, words)) last.push(...link, ...words);
+    else if (last && !startsAction(keysOf(words)) && (stepOf(parser, last)[0] === 'say' || stepOf(parser, words)[0] !== 'ask')) last.push(...link, ...words);
     else parts.push([...words]);
   }
   return parts.map((part) => stepOf(parser, part));
 }
+
+function isSameMail(parser, last, words) {
+  if (parser.parse(join(last)).type !== 'mail' || keysOf(words).some((key) => /^(whats|wasap|guasap)/.test(key))) return false;
+  return parser.parse(imperative(words)).type === 'chats' || keysOf(words).every((key) => mailTail.has(key));
+}
+const mailTail = new Set('mira mire mires ve vea veas dime digas me si hay tengo algo alguno nuevo nuevos nueva correo correos'.split(' '));
 
 function stepOf(parser, part) {
   const whole = imperative(part);
@@ -242,6 +271,30 @@ function stepOf(parser, part) {
   }
 }
 
+// MARK: Cambiar de tema
+
+const openers = new Set('que cual cuales mi mis tengo dime leeme ensename dame hay cuantos cuantas mira lee revisa comprueba ve'.split(' '));
+
+/** Si es una petición nueva y no la respuesta a lo que Alfred acaba de preguntar. */
+function changesTopic(parser, text) {
+  const keys = keysOf(toPieces(text));
+  if (!keys.length) return false;
+  const request = lessonRequest(parser, text);
+  if (request && !(request.type === 'fact' && !request.isSure)) return true;
+  const command = parser.parse(text);
+  if (command.type === 'change') return Boolean(command.kind || command.isAll || (command.isPronoun && command.action === 'delete'));
+  // «¿Qué quieres que te recuerde?» «Mirar el correo».
+  if (/..(ar|er|ir)(me|le|lo|la|les|los|las)?$/.test(keys[0])) return false;
+  switch (command.type) {
+    case 'question': return parser.constructor.isClearQuestion(text) || (/[?¿]/.test(text) && !parser.reminderDate(text, null)) || able.has(keys[0]);
+    case 'tasks': case 'events': case 'summary': case 'weather': case 'mail': case 'chats':
+      return openers.has(keys[0]) && (parser.isCertain(command, text) || /[?¿]/.test(text));
+    case 'createReminder': return Boolean(command.title);
+    case 'alarms': case 'time': case 'date': case 'help': case 'cannotWrite': case 'createAlarm': case 'greeting': return true;
+    default: return false;
+  }
+}
+
 // MARK: Encontrar lo aprendido
 
 /** Una orden no puede llamarse como lo que hace falta para hablar con Alfred: "sí", "para", "gracias". */
@@ -255,6 +308,7 @@ function triggerKeys(text) {
   const pieces = toPieces(text);
   while (drop(['oye', 'alfred', 'alfredo', 'por favor'], pieces));
   dropLast(['alfred', 'alfredo', 'favor'], pieces);
+  if (pieces.length > 1 && pieces[0].raw.toLowerCase() === 'si') pieces.shift();
   while (pieces.length > 1 && drop(['activa', 'activar', 'ejecuta', 'pon', 'el', 'la'], pieces));
   return keysOf(pieces);
 }
@@ -394,6 +448,7 @@ function problemWith(steps) {
 }
 
 module.exports = {
+  changesTopic,
   lessonRequest, correctionIn, stepsOf, canBeTrigger, orderFor, factsFor, isAboutPerson, matches, replacedBy, describe, tell, tellRelated, learned, listLessons,
   confirmForget, problemWith, UNKNOWN_FACT, HOW_TO,
 };

@@ -537,7 +537,8 @@ final class Assistant {
                 pendingReminder = nil
                 if case .edit(let query, .delete) = CommandParser().parse(question), query.isLast,
                    let text = try await planner.change(query, .delete) { return Reply(text: text) }
-                if let when = CommandParser().reminderDate(in: question, day: pending.day) {
+                // «¿Qué tengo mañana?» no dice cuándo es el recordatorio, aunque lleve una fecha.
+                if !Lessons().changesTopic(question), let when = CommandParser().reminderDate(in: question, day: pending.day) {
                     try agenda.reschedule(pending.identifier, due: when.date, hasTime: when.hasTime)
                     if !when.hasTime { pendingReminder = (pending.identifier, pending.title, when.date) }
                     let warning = when.hasTime ? await notify(pending.identifier, title: pending.title, at: when.date) : ""
@@ -557,6 +558,8 @@ final class Assistant {
                 }
             }
             if planner.isWaiting, let text = try await planner.answer(question) { return Reply(text: text) }
+            // Ha dejado a medias lo anterior: que no se mezcle con lo nuevo.
+            if unfinishedRequest != nil, Lessons().changesTopic(question) { unfinishedRequest = nil }
             if let text = await teacher.answer(question) { return Reply(text: text) }
             if unfinishedRequest == nil {
                 let before = messages.dropLast().last { $0.author == .person }?.text
@@ -658,7 +661,7 @@ final class Assistant {
             text = builder.weather(forecast, period: period, place: place)
         case .summary(let period):
             text = await summary(period, builder: builder)
-        case .mail(let query): text = await MailStore.answer(query)
+        case .mail(let query): text = await planner.readMail(query)
         case .cannotWrite: text = MailQuery.cannotWrite
         case .chats: text = await chats()
         case .createReminder(let title, let due, let hasTime):

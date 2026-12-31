@@ -85,3 +85,8 @@ test('aprende, usa, comparte y olvida', async (t) => {
   equal(await other.say('sí'), 'Olvidado.');
   match(await other.say('¿Cómo se llama mi madre?'), /no me lo has enseñado/);
 });
+
+test('distingue una respuesta de una petición nueva', () => {
+  for (const text of phrases.topics) equal(lessons.changesTopic(parser, text), true, text);
+  for (const text of phrases.answers) equal(lessons.changesTopic(parser, text), false, text);
+});

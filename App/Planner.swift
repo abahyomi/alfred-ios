@@ -12,6 +12,8 @@ final class Planner {
         case edit(Item)
         case event(title: String, start: Date?, hasTime: Bool, minutes: Int?)
         case alarm(title: String, days: [Int])
+        case kind(ItemQuery, ItemChange)
+        case mail(MailQuery, [String])
     }
 
     private let agenda: AgendaStore
@@ -47,6 +49,15 @@ final class Planner {
     private func ask(_ text: String, _ question: Question) -> String {
         asked = (question, Date())
         return text
+    }
+
+    // MARK: - Correo
+
+    /// Lee la cuenta que se pide. Si no sabe cuál es la del trabajo, lo pregunta una vez.
+    func readMail(_ query: MailQuery) async -> String {
+        guard let place = query.place, case let choices = MailStore.choices(for: place), !choices.isEmpty else { return await MailStore.answer(query) }
+        return ask(choices.count == 1 ? "Solo tengo vinculado \(choices[0]). ¿Es tu correo \(place.name)?"
+            : "¿Cuál es tu correo \(place.name): \(choices.joined(separator: " o "))? Solo te lo pregunto esta vez.", .mail(query, choices))
     }
 
     // MARK: - Crear
@@ -96,7 +107,7 @@ final class Planner {
     func change(_ query: ItemQuery, _ change: ItemChange) async throws -> String? {
         let builder = ReplyBuilder()
         let parser = CommandParser()
-        if query.isLast, query.text.isEmpty {
+        if query.isLast, query.text.isEmpty, !query.isAll {
             let all = try await items(of: last?.kind)
             guard let last, let item = all.first(where: { $0.kind == last.kind && $0.id == last.id }) else {
                 return "No sé a qué te refieres. Dime su nombre, por favor."
@@ -107,7 +118,7 @@ final class Planner {
         let ofKind = query.kind.map { kind in all.filter { $0.kind == kind } } ?? all
         var found = parser.matches(query, in: ofKind)
         if query.isAll {
-            guard query.kind != nil else { return "Dime si quieres borrar los recordatorios, los eventos o las alarmas." }
+            guard query.kind != nil else { return ask("¿Qué borro: los recordatorios, los eventos o las alarmas?", .kind(query, change)) }
             guard change == .delete else { return "Eso solo puedo hacerlo de uno en uno. Dime cuál." }
             guard !found.isEmpty else { return builder.notFound(query) }
             if query.kind == .event, query.day == nil { return "Son muchos eventos de golpe. Dime de qué día los borro." }
@@ -132,13 +143,41 @@ final class Planner {
             if case .delete = question { return "Vale, no borro nada." }
             return "Vale, lo dejo como está."
         }
-        if parser.parse(text) == .stop { return nil }
+        let command = parser.parse(text)
+        if command == .stop { return nil }
+        // Lo que se nombra al contestar: «borra todas las alarmas» es otra petición si se hablaba de recordatorios.
+        let named: Item.Kind? = if case .edit(let query, _) = command { query.kind } else { nil }
+        var many: [Item]?
         switch question {
+        case .delete(let items), .which(let items, _):
+            if items.count > 1, named == nil || named == items[0].kind { many = parser.selection(in: text, among: items) }
+        default: break
+        }
+        if many == nil, Lessons().changesTopic(text) {
+            switch question {
+            case .which: break
+            case .kind where named != nil: break
+            default: return nil
+            }
+        }
+        switch question {
+        case .mail(let query, let choices):
+            guard let place = query.place, let address = MailPlace.choice(in: text, among: choices) else { return nil }
+            MailStore.set(place, for: address)
+            return await MailStore.answer(query)
+        case .kind(var query, let change):
+            guard let kind = CommandParser.kind(in: text) else { return nil }
+            query.kind = kind
+            return try await self.change(query, change)
         case .delete(let items):
-            guard answer == true else { return nil }
+            if let many, many.count < items.count { return try await apply(.delete, to: many) }
+            guard answer == true || many != nil else { return nil }
             for item in items { try await delete(item) }
             return ReplyBuilder().deleted(items)
         case .which(let items, let change):
+            if let many, !many.isEmpty {
+                return change == .delete ? try await apply(change, to: many) : ask("Eso solo puedo hacerlo de uno en uno. ¿Cuál?", question)
+            }
             guard let item = parser.choice(in: text, among: items) else { return nil }
             return try await apply(change, to: [item])
         case .edit(let item):

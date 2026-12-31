@@ -63,7 +63,14 @@ public struct MeaningAction: Codable, Equatable, Sendable {
             if action.what.isEmpty || !isMostly(action.what, in: heard) { action.what = subject(of: text) }
             return action
         }
+        // Preguntarle si sabe hacer algo no es pedir que lo recuerde.
+        let plain = said.map(CommandParser.normalize)
+        let asksAbility = plain.contains(where: abilities.contains) && !plain.contains { word in noting.contains { word.hasPrefix($0) } }
+        // Si se cambia de tema, a veces repite lo último de lo que se habló.
+        func isRepeated(_ what: String) -> Bool { said.count > 4 && !words(what).contains { $0.count > 2 && isMostly($0, in: said) } }
         let planned = actions.compactMap { action -> String? in
+            if ["reminder", "newEvent", "alarm"].contains(action.intent), action.when.isEmpty || !isMostly(action.when, in: said),
+               asksAbility || isRepeated(action.what) { return nil }
             switch action.intent {
             case "change", "delete", "complete":
                 guard !action.what.isEmpty, isMostly(action.when, in: heard) else { return nil }
@@ -97,6 +104,11 @@ public struct MeaningAction: Codable, Equatable, Sendable {
         default: return .chat
         }
     }
+
+    private static let abilities: Set = ["puedes", "podrias", "podras", "sabes", "sabrias", "eres"]
+    private static let noting = [
+        "recor", "recuer", "record", "apunt", "anot", "avis", "acord", "acuerd", "agend", "guard", "pon", "cre", "anad", "program", "despert", "despiert",
+    ]
 
     // Lo que se dice de hoy o de esta semana no es un dato para siempre.
     private static let passing: Set = ["hoy", "ayer", "anoche", "ahora", "semana", "mes"]
@@ -165,7 +177,7 @@ public struct MindRequest: Sendable {
         self.fixed = fixed
         var parts: [String] = []
         if !facts.isEmpty { parts.append("Lo que sabes de la persona:\n\(facts)") }
-        if !context.isEmpty { parts.append("Conversación anterior:\n\(context)") }
+        if !context.isEmpty { parts.append("Conversación anterior, ya atendida:\n\(context)") }
         parts.append("Frase: \(phrase)")
         changing = Self.turn("user", Self.plain(parts.joined(separator: "\n\n"))) + Self.start
         grammar = """
