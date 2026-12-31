@@ -82,12 +82,20 @@ jobs:
         run: |
           grep -hE "error:|Fatal|crash" salida.txt | sort -u | head -8 | sed 's/^/::error::/' || true
           echo "::error::$(grep -v '^$' salida.txt | tail -15 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      # Con las capturas va lo que iOS cuenta de Alfred: si se cerró solo o si no llegó a despertarlo.
+      - name: Recoger el registro
+        if: failure()
+        run: |
+          mkdir -p registro
+          cp ~/Library/Logs/DiagnosticReports/Alfred* registro/ || true
+          xcrun simctl spawn "$SIM" log show --last 8m --style compact --predicate 'eventMessage CONTAINS "com.alfred.asistente" OR process == "Alfred"' | cut -c1-400 | tail -40000 > registro/registro.txt || true
       - name: Publicar capturas
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           xcrun xcresulttool export attachments --path resultado.xcresult --output-path capturas
+          if [ -d registro ]; then cp -R registro capturas/; fi
           # El vídeo de una prueba larga no cabe en GitHub.
           find capturas -size +90M -delete
           ./publicar.sh capturas capturas-${{ matrix.dispositivo }}
